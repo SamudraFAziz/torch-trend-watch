@@ -1,0 +1,202 @@
+"""Collect marketplace data from Datapinter (MCP) and print the trend report.
+
+Runs without the LLM: calls Datapinter's search tools directly using Hermes's
+saved OAuth login, stores snapshots via trends.py, then prints the report.
+Used by the Hermes cron job (`--script trend_collect.py`): this script's output
+is handed to the agent, which only writes the summary.
+
+Edit the watchlist in <project>/data/watchlist.json (created on first run).
+
+Manual run (from PowerShell):
+  & "$env:LOCALAPPDATA\\hermes\\hermes-agent\\venv\\Scripts\\python.exe" "$HOME\\Documents\\torch-trend-watch\\collector\\trend_collect.py"
+Options:  --report-only   skip Datapinter calls, just print the report
+          --keys          print the raw field names of the first result per tool
+          --usage         show how many Datapinter calls the collector made today (WIB)
+"""
+import asyncio
+import datetime
+import json
+import os
+import pathlib
+import site
+import sys
+import time
+
+HERMES = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
+# Hermes cron runs this with the base Python + PYTHONPATH, which skips the venv's
+# .pth files; pywin32 (needed by the mcp package on Windows) relies on them.
+site.addsitedir(str(HERMES / "hermes-agent" / "venv" / "Lib" / "site-packages"))
+sys.path.insert(0, str(HERMES / "hermes-agent"))
+PROJECT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))
+import trends  # noqa: E402
+
+DATA_DIR = trends.DATA_DIR
+WATCHLIST = DATA_DIR / "watchlist.json"
+DEFAULT_WATCHLIST = {
+    "country": "ID",
+    "keywords": ["tas selempang", "tas ransel", "waist bag", "tas travel",
+                 "tote bag", "travel pouch", "tas umroh", "packing cube"],
+    "platforms": ["shopee", "tiktok", "lazada"],
+    "results_per_search": 20,
+    "max_calls": 25,
+    "seconds_between_calls": 7,
+}
+WIB = datetime.timezone(datetime.timedelta(hours=7))  # Datapinter quota resets at midnight WIB
+trends.con.execute("CREATE TABLE IF NOT EXISTS calls(ts TEXT, day_wib TEXT, tool TEXT, keyword TEXT, ok INTEGER)")
+
+
+def log_call(tool, keyword, ok):
+    now = datetime.datetime.now(WIB)
+    trends.con.execute("INSERT INTO calls VALUES(?,?,?,?,?)",
+                       (now.isoformat(timespec="seconds"), now.date().isoformat(), tool, keyword, int(ok)))
+    trends.con.commit()
+
+
+def usage():
+    today = datetime.datetime.now(WIB).date().isoformat()
+    n = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
+    print(f"Datapinter calls by the collector today ({today} WIB): {n} of 100 units")
+    print("(calls the agent makes in chat are not counted here)")
+    for day, cnt in trends.con.execute(
+            "SELECT day_wib, COUNT(*) FROM calls GROUP BY day_wib ORDER BY day_wib DESC LIMIT 7"):
+        print(f"  {day}: {cnt}")
+
+
+LAZADA_REGION = {"ID": "lazada.co.id", "MY": "lazada.com.my", "SG": "lazada.sg",
+                 "PH": "lazada.com.ph", "TH": "lazada.co.th", "VN": "lazada.vn"}
+
+
+def tool_call(platform, keyword, country, amount):
+    if platform == "shopee":
+        return "ShopeeSearchProduct", {"country": country, "keyword": keyword,
+                                       "sort": "sales", "order": "desc", "amount": amount}
+    if platform == "tiktok":
+        return "TiktokSearchProduct", {"keyword": keyword, "region": country.lower(),
+                                       "sort": "best_seller", "amount": amount}
+    if platform == "lazada":
+        return "LazadaSearchProduct", {"keyword": keyword, "region": LAZADA_REGION[country],
+                                       "sort": "popularity", "amount": amount}
+    raise ValueError(f"unknown platform {platform}")
+
+
+def first(d, *keys):
+    for k in keys:
+        if d.get(k) not in (None, ""):
+            return d[k]
+    return None
+
+
+def find_items(obj):
+    """Return the first list of dicts found in a tool result."""
+    if isinstance(obj, list) and obj and isinstance(obj[0], dict):
+        return obj
+    if isinstance(obj, dict):
+        for k in ("items", "products", "data", "results", "list"):
+            if k in obj:
+                found = find_items(obj[k])
+                if found:
+                    return found
+        for v in obj.values():
+            found = find_items(v)
+            if found:
+                return found
+    return []
+
+
+def to_row(item, platform, country, keyword):
+    return {
+        "platform": platform, "country": country, "keyword": keyword,
+        "product_id": first(item, "itemId", "productId", "product_id", "itemid", "id"),
+        "title": first(item, "name", "title", "productName"),
+        "price": first(item, "price", "salePrice", "minPrice"),
+        "total_sold": first(item, "totalSold", "total_sold", "historicalSold", "soldCount", "sold"),
+        "monthly_sold": first(item, "monthlySold", "monthly_sold", "sold30d", "soldLast30Days"),
+        "revenue": first(item, "revenue", "monthlyRevenue"),
+        "url": first(item, "url", "link", "productUrl"),
+        "created_at": first(item, "createdAt", "listingDate", "created_at", "ctime"),
+    }
+
+
+async def collect(cfg, show_keys=False):
+    import httpx
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    from tools.mcp_oauth import suppress_interactive_oauth
+    from tools.mcp_oauth_manager import get_manager
+    import yaml
+
+    url = yaml.safe_load((HERMES / "config.yaml").read_text(encoding="utf-8"))["mcp_servers"]["datapinter"]["url"]
+    with suppress_interactive_oauth():
+        auth = get_manager().get_or_build_provider("datapinter", url, None)
+
+    jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]][: cfg["max_calls"]]
+    rows, log, calls = [], [], 0
+    async with httpx.AsyncClient(auth=auth, follow_redirects=True,
+                                 timeout=httpx.Timeout(30, read=300)) as hc:
+        async with streamable_http_client(url, http_client=hc) as (r, w, _):
+            async with ClientSession(r, w) as s:
+                await s.initialize()
+                seen_keys = set()
+                for platform, keyword in jobs:
+                    if calls:
+                        await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
+                    name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
+                    calls += 1
+                    try:
+                        res = await s.call_tool(name, args)
+                    except Exception as e:  # network / server error: note it and move on
+                        log_call(name, keyword, False)
+                        log.append(f"{platform}/{keyword}: ERROR {e}")
+                        continue
+                    log_call(name, keyword, not res.isError)
+                    text = " ".join(getattr(c, "text", "") for c in res.content)
+                    if res.isError:
+                        log.append(f"{platform}/{keyword}: ERROR {text[:200]}")
+                        if any(w in text.lower() for w in ("quota", "limit", "allowance", "exhaust")):
+                            log.append("Stopping early: Datapinter quota/limit reached.")
+                            break
+                        continue
+                    data = res.structuredContent
+                    if data is None:
+                        try:
+                            data = json.loads(text)
+                        except ValueError:
+                            data = {}
+                    items = find_items(data)
+                    if show_keys and name not in seen_keys and items:
+                        seen_keys.add(name)
+                        print(f"{name} fields: {sorted(items[0].keys())}")
+                    got = [to_row(i, platform, cfg["country"], keyword) for i in items]
+                    rows.extend(got)
+                    log.append(f"{platform}/{keyword}: {len(got)} products")
+    return rows, log, calls
+
+
+def main():
+    if "--usage" in sys.argv:
+        usage()
+        return
+    if not WATCHLIST.exists():
+        WATCHLIST.write_text(json.dumps(DEFAULT_WATCHLIST, indent=2), encoding="utf-8")
+    cfg = {**DEFAULT_WATCHLIST, **json.loads(WATCHLIST.read_text(encoding="utf-8"))}
+
+    if "--report-only" not in sys.argv:
+        started = time.time()
+        rows, log, calls = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
+        (DATA_DIR / "last_collect.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+        ok, bad = trends.save_rows(rows)
+        print(f"# Datapinter collection: {calls} calls, {ok} products saved, "
+              f"{len(bad)} rejected, {time.time() - started:.0f}s")
+        today = datetime.datetime.now(WIB).date().isoformat()
+        used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
+        print(f"# Collector calls today (WIB): {used} of 100 units")
+        for line in log:
+            print("- " + line)
+        for pid, why in bad[:5]:
+            print(f"- rejected {pid}: {why}")
+    trends.report(10)
+
+
+if __name__ == "__main__":
+    main()

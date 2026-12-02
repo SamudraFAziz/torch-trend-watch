@@ -1,0 +1,21 @@
+{
+  "country": "ID",
+  "keywords": [
+    "tas selempang",
+    "tas ransel",
+    "waist bag",
+    "tas travel",
+    "tote bag",
+    "travel pouch",
+    "tas umroh",
+    "packing cube"
+  ],
+  "platforms": [
+    "shopee",
+    "tiktok",
+    "lazada"
+  ],
+  "results_per_search": 20,
+  "max_calls": 25,
+  "seconds_between_calls": 7
+}

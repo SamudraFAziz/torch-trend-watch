@@ -1,0 +1,4 @@
+data/trends.db
+data/last_collect.json
+__pycache__/
+*.pyc
