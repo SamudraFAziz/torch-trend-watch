@@ -95,6 +95,37 @@ def save(path):
         print(f"  rejected {pid}: {why}")
 
 
+def accel_signal(series, today, window=7):
+    """Acceleration from the rolling 30-day sales figure (monthly_sold).
+
+    total_sold is updated by Datapinter in batches, so day-to-day jumps in it
+    are mostly noise. monthly_sold is a rolling 30-day count: if it rises by D
+    over d days, sales in those d days ran about D/d per day above the old pace.
+    Recent pace = old/30 + D/d, compared with the old pace old/30.
+    Requires monthly_sold to have risen on each of the last 2 snapshots
+    (the signal must persist), at least +30 units, and >= 1.5x the old pace.
+    Returns (score, text) or None.
+    """
+    if len(series) < 3 or series[-1][0] != today:
+        return None
+    m = [v for _, v in series]
+    if not (m[-1] > m[-2] > m[-3]):
+        return None
+    start = dt.date.fromisoformat(today) - dt.timedelta(days=window)
+    base_day, base_m = next((d, v) for d, v in series if dt.date.fromisoformat(d) >= start)
+    days = (dt.date.fromisoformat(today) - dt.date.fromisoformat(base_day)).days
+    rise = m[-1] - base_m
+    if days < 2 or rise < 30 or base_m <= 0:
+        return None
+    old = base_m / 30
+    recent = old + rise / days
+    ratio = recent / old
+    if ratio < 1.5:
+        return None
+    return ratio, (f"{ratio:4.1f}x  ~{recent:,.0f}/day vs {old:,.0f}/day; "
+                   f"30-day sales {base_m:,}->{m[-1]:,} over {days}d, rising 2 snapshots in a row")
+
+
 def report(top=10):
     days = [d for (d,) in con.execute("SELECT DISTINCT day FROM snap ORDER BY day")]
     if not days:
@@ -112,23 +143,20 @@ def report(top=10):
     # watched before today, so adding a keyword doesn't flood the list
     searched_before = set(con.execute(
         "SELECT DISTINCT platform, keyword FROM snap WHERE day<?", (today,)))
+    hist = {}  # (platform, product_id) -> [(day, monthly_sold)] oldest first
+    for p, i, day, monthly in con.execute(
+            "SELECT platform, product_id, day, monthly_sold FROM snap "
+            "WHERE monthly_sold IS NOT NULL ORDER BY day"):
+        hist.setdefault((p, i), []).append((day, monthly))
 
     accel, fresh, new = [], [], []
     for key, c in cur.items():
         price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
         label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price} | {c['url'] or key[1]}"
         if key in prev:
-            ptotal, pmonthly, pts = prev[key]
-            gap = max((dt.datetime.fromisoformat(c["ts"]) - dt.datetime.fromisoformat(pts)).total_seconds() / 86400, 0.25)
-            if c["total"] is not None and ptotal is not None:
-                rate = (c["total"] - ptotal) / gap               # units/day since last snapshot
-                base = (pmonthly or 0) / 30 or 1                 # units/day over the prior month
-                if rate >= 20 and rate / base >= 2:
-                    accel.append((rate / base, f"{rate / base:4.1f}x  {rate:,.0f}/day vs {base:,.0f}/day  {label}"))
-            elif c["monthly"] and pmonthly:
-                growth = c["monthly"] / pmonthly
-                if growth >= 1.3 and c["monthly"] - pmonthly >= 100:
-                    accel.append((growth, f"{growth:4.1f}x  monthly {pmonthly:,}->{c['monthly']:,}  {label}"))
+            hit = accel_signal(hist.get(key, []), today)
+            if hit:
+                accel.append((hit[0], f"{hit[1]}  {label}"))
         elif (key[0], c["kw"]) in searched_before and (c["monthly"] or 0) >= 300:
             new.append((c["monthly"], f"monthly {c['monthly']:,}  {label}"))
 

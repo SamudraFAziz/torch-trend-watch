@@ -36,8 +36,11 @@ The report is delivered to Telegram. Keep it short and scannable:
 - Pick up to 8 items from the script's sections: "Accelerating" first, then
   "New in the watchlist results", then "Fresh & fast".
 - For each item: shortened product name, platform, price, the script's numbers
-  exactly as given (e.g. "3.4x faster than last month", "launched 61d ago,
-  36,751 sold last month"), and the URL.
+  exactly as given (e.g. "2.2x: ~60/day vs 28/day, 30-day sales 828->925 over 3d",
+  "launched 61d ago, 36,751 sold last month"), and the URL.
+- "Accelerating" is based on the rolling 30-day sales figure, which must have risen
+  on the last 2 snapshots in a row, so these are sustained rises, not one-day jumps.
+  An empty Accelerating section is normal; say so plainly rather than padding it.
 - One short line per item on why it may be trending (new launch, viral tag,
   price point, season, school/Ramadan timing, etc.). Mark guesses as guesses.
 - Context: the watchlist is chosen for Torch (torch.id), a Bandung travel-gear

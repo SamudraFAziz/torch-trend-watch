@@ -131,49 +131,74 @@ async def collect(cfg, show_keys=False):
         auth = get_manager().get_or_build_provider("datapinter", url, None)
 
     jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]][: cfg["max_calls"]]
-    rows, log, calls = [], [], 0
-    async with httpx.AsyncClient(auth=auth, follow_redirects=True,
-                                 timeout=httpx.Timeout(30, read=300)) as hc:
-        async with streamable_http_client(url, http_client=hc) as (r, w, _):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                seen_keys = set()
-                for platform, keyword in jobs:
-                    if calls:
-                        await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
-                    name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
-                    calls += 1
-                    try:
-                        res = await s.call_tool(name, args)
-                    except Exception as e:  # network / server error: note it and move on
-                        log_call(name, keyword, False)
-                        log.append(f"{platform}/{keyword}: ERROR {e}")
-                        continue
-                    log_call(name, keyword, not res.isError)
-                    text = " ".join(getattr(c, "text", "") for c in res.content)
-                    if res.isError:
-                        log.append(f"{platform}/{keyword}: ERROR {text[:200]}")
-                        if any(w in text.lower() for w in ("quota", "limit", "allowance", "exhaust")):
-                            log.append("Stopping early: Datapinter quota/limit reached.")
-                            break
-                        continue
-                    data = res.structuredContent
-                    if data is None:
+    st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False}
+    seen_keys = set()
+
+    async def run_session():
+        """Work through jobs from st['next']; each search is saved as soon as it arrives."""
+        async with httpx.AsyncClient(auth=auth, follow_redirects=True,
+                                     timeout=httpx.Timeout(30, read=300)) as hc:
+            async with streamable_http_client(url, http_client=hc) as (r, w, _):
+                async with ClientSession(r, w) as s:
+                    await s.initialize()
+                    while st["next"] < len(jobs) and not st["stop"]:
+                        platform, keyword = jobs[st["next"]]
+                        st["next"] += 1  # never retry a call: a failed call may still cost a unit
+                        if st["calls"]:
+                            await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
+                        name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
+                        st["calls"] += 1
                         try:
-                            data = json.loads(text)
-                        except ValueError:
-                            data = {}
-                    items = find_items(data)
-                    if show_keys and name not in seen_keys and items:
-                        seen_keys.add(name)
-                        print(f"{name} fields: {sorted(items[0].keys())}")
-                    got = [to_row(i, platform, cfg["country"], keyword) for i in items]
-                    rows.extend(got)
-                    log.append(f"{platform}/{keyword}: {len(got)} products")
-    return rows, log, calls
+                            res = await s.call_tool(name, args)
+                        except Exception as e:  # error on this call; the connection may also be broken
+                            log_call(name, keyword, False)
+                            st["log"].append(f"{platform}/{keyword}: ERROR {e or type(e).__name__}")
+                            raise
+                        log_call(name, keyword, not res.isError)
+                        text = " ".join(getattr(c, "text", "") for c in res.content)
+                        if res.isError:
+                            st["log"].append(f"{platform}/{keyword}: ERROR {text[:200]}")
+                            if any(w in text.lower() for w in ("quota", "limit", "allowance", "exhaust")):
+                                st["log"].append("Stopping early: Datapinter quota/limit reached.")
+                                st["stop"] = True
+                            continue
+                        data = res.structuredContent
+                        if data is None:
+                            try:
+                                data = json.loads(text)
+                            except ValueError:
+                                data = {}
+                        items = find_items(data)
+                        if show_keys and name not in seen_keys and items:
+                            seen_keys.add(name)
+                            print(f"{name} fields: {sorted(items[0].keys())}")
+                        got = [to_row(i, platform, cfg["country"], keyword) for i in items]
+                        ok, bad = trends.save_rows(got)  # save now, so a later crash loses nothing
+                        st["rows"].extend(got)
+                        st["ok"] += ok
+                        st["bad"].extend(bad)
+                        st["log"].append(f"{platform}/{keyword}: {len(got)} products")
+
+    reconnects = 0
+    while st["next"] < len(jobs) and not st["stop"]:
+        try:
+            await run_session()
+        except BaseException as e:  # connection dropped (e.g. HTTP 504): reconnect and continue
+            if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                raise
+            reconnects += 1
+            if reconnects > 2:
+                st["log"].append(f"Connection failed {reconnects} times ({e!r:.150}); gave up, "
+                                 f"{len(jobs) - st['next']} searches skipped.")
+                break
+            st["log"].append(f"Connection error ({e!r:.150}); reconnecting ({reconnects}/2).")
+            await asyncio.sleep(15)
+    return st
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):  # product titles contain emoji; Windows consoles default to cp1252
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if "--usage" in sys.argv:
         usage()
         return
@@ -183,9 +208,9 @@ def main():
 
     if "--report-only" not in sys.argv:
         started = time.time()
-        rows, log, calls = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
+        st = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
+        rows, log, calls, ok, bad = st["rows"], st["log"], st["calls"], st["ok"], st["bad"]
         (DATA_DIR / "last_collect.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
-        ok, bad = trends.save_rows(rows)
         print(f"# Datapinter collection: {calls} calls, {ok} products saved, "
               f"{len(bad)} rejected, {time.time() - started:.0f}s")
         today = datetime.datetime.now(WIB).date().isoformat()
