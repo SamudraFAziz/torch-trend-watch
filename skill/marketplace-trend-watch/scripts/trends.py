@@ -95,6 +95,15 @@ def save(path):
         print(f"  rejected {pid}: {why}")
 
 
+def short_url(url):
+    """Shopee product URLs carry the whole title; shopee.co.id/product/<shop>/<item> opens the same page."""
+    import re
+    m = re.match(r"https?://(shopee\.[a-z.]+)/.*-i\.(\d+)\.(\d+)", url or "")
+    if m:
+        return f"https://{m[1]}/product/{m[2]}/{m[3]}"
+    return (url or "").split("?")[0]
+
+
 def accel_signal(series, today, window=7):
     """Acceleration from the rolling 30-day sales figure (monthly_sold).
 
@@ -152,7 +161,7 @@ def report(top=10):
     accel, fresh, new = [], [], []
     for key, c in cur.items():
         price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
-        label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price} | {c['url'] or key[1]}"
+        label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price} | {short_url(c['url']) or key[1]}"
         if key in prev:
             hit = accel_signal(hist.get(key, []), today)
             if hit:

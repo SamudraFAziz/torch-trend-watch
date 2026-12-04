@@ -206,20 +206,25 @@ def main():
         WATCHLIST.write_text(json.dumps(DEFAULT_WATCHLIST, indent=2), encoding="utf-8")
     cfg = {**DEFAULT_WATCHLIST, **json.loads(WATCHLIST.read_text(encoding="utf-8"))}
 
-    if "--report-only" not in sys.argv:
+    once = DATA_DIR / "REPORT_ONLY_ONCE"  # create this file to make the next run (e.g. cron) skip Datapinter once
+    report_only = "--report-only" in sys.argv or once.exists()
+    if once.exists():
+        once.unlink()
+        print("# Test run: REPORT_ONLY_ONCE flag found, no Datapinter calls made (data from last collection)")
+    if not report_only:
         started = time.time()
         st = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
         rows, log, calls, ok, bad = st["rows"], st["log"], st["calls"], st["ok"], st["bad"]
         (DATA_DIR / "last_collect.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
         print(f"# Datapinter collection: {calls} calls, {ok} products saved, "
               f"{len(bad)} rejected, {time.time() - started:.0f}s")
-        today = datetime.datetime.now(WIB).date().isoformat()
-        used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
-        print(f"# Collector calls today (WIB): {used} of 100 units")
         for line in log:
             print("- " + line)
         for pid, why in bad[:5]:
             print(f"- rejected {pid}: {why}")
+    today = datetime.datetime.now(WIB).date().isoformat()
+    used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
+    print(f"# Datapinter units used today (WIB): {used} of 100")
     trends.report(10)
 
 

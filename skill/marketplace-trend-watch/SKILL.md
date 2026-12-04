@@ -30,27 +30,64 @@ Only run it without `--report-only` if the user explicitly asks for a fresh coll
 
 ## Writing the report
 
-The report is delivered to Telegram. Keep it short and scannable:
+The report is read on a phone in Telegram by the Torch team. Write it **in
+Indonesian** (Bahasa Indonesia, casual-professional). Telegram here shows plain
+text: **no Markdown at all** — no `#`, no `**bold**`, no `[text](url)` links,
+no tables. Paste URLs bare, exactly as the script gives them (already shortened).
 
-- Title line: "Trend Watch - <date>"
-- Pick up to 8 items from the script's sections: "Accelerating" first, then
-  "New in the watchlist results", then "Fresh & fast".
-- For each item: shortened product name, platform, price, the script's numbers
-  exactly as given (e.g. "2.2x: ~60/day vs 28/day, 30-day sales 828->925 over 3d",
-  "launched 61d ago, 36,751 sold last month"), and the URL.
-- "Accelerating" is based on the rolling 30-day sales figure, which must have risen
-  on the last 2 snapshots in a row, so these are sustained rises, not one-day jumps.
-  An empty Accelerating section is normal; say so plainly rather than padding it.
-- One short line per item on why it may be trending (new launch, viral tag,
-  price point, season, school/Ramadan timing, etc.). Mark guesses as guesses.
-- Context: the watchlist is chosen for Torch (torch.id), a Bandung travel-gear
-  brand making nylon bags, pouches and Haji/Umroh gear (mostly Rp100k-500k).
-  For each item add a short "Torch angle": could Torch make something similar,
-  and is it Torch's own product or a competitor's (Eiger, Bodypack, Exsport, Consina...)?
-- Call out patterns: several similar products rising together (e.g. many mini
-  sling bags, a style or colour trend) or the same product on more than one platform.
-- End with one line: products collected, Datapinter calls used, any errors from
-  the collection log (e.g. a platform/keyword that returned 0 products).
+Use exactly this layout (one fact per line, blank line between items):
+
+```
+📊 Trend Watch · 4 Des 2026
+
+🔑 Ringkasan hari ini
+• <pattern 1, max ~10 words>
+• <pattern 2>
+• <pattern 3>
+
+🚀 NAIK CEPAT
+
+1. <short product name, max ~6 words>
+   Shopee · Rp17.200
+   📈 2,2x: ~60/hari (sebelumnya 28/hari)
+   💡 <why, max ~8 words; mark guesses with "(dugaan)">
+   🎯 Torch: <angle, max ~8 words>
+   🔗 https://shopee.co.id/product/1681557764/51451822096
+
+🆕 BARU DI HASIL PENCARIAN
+(same item layout; 📈 line = "<n> terjual 30 hari terakhir")
+
+🌱 BARU & LARIS
+(same item layout; 📈 line = "rilis <n> hari lalu, <n> terjual 30 hari terakhir")
+
+—
+<n> produk · <n>/100 unit Datapinter · <errors or "tanpa error">
+```
+
+Rules:
+- Date in Indonesian (4 Des 2026). Numbers in Indonesian format: Rp17.200,
+  2,2x, 8.763 terjual.
+- Ringkasan: 2-3 bullets with the patterns worth acting on, e.g. several similar
+  products rising together, the same product on several platforms, a recurring
+  Haji/Umroh or organizer theme. This is the most important part.
+- At most 5 items in NAIK CEPAT (from "Accelerating"), 3 in BARU DI HASIL
+  PENCARIAN ("New in the watchlist results"), 3 in BARU & LARIS ("Fresh & fast").
+  Prefer items relevant to Torch; skip near-duplicates (same seller, same product).
+- If a section is empty, write one line: "(belum ada hari ini)". Don't pad it.
+- Numbers come from the script only: convert format, never change values.
+  "Accelerating" uses the rolling 30-day sales figure, which must have risen on
+  the last 2 snapshots in a row, so these are sustained rises, not one-day jumps.
+- Prices under about Rp5.000 are usually the cheapest variant; add "(harga varian
+  termurah)" after the price.
+- Context for 🎯 Torch: Torch (torch.id) is a Bandung travel-gear brand making
+  nylon bags, pouches and Haji/Umroh gear (mostly Rp100k-500k). Say whether Torch
+  could make a better/sturdier version, and if the seller is Torch itself or a
+  known competitor (Eiger, Bodypack, Exsport, Consina...), say so.
+- Footer: number of products in the snapshot (the script's "Snapshot <day>: N
+  products" line, not the number of items you listed), "Datapinter units used
+  today" from the script, and any collection errors (e.g. a platform/keyword with
+  0 products, connection errors). If the script says it was a test / report-only
+  run, add "(data <snapshot day>)".
 
 Optional: you may use at most 3 Datapinter detail calls (e.g.
 `ShopeeProductDetail`) to check a top item, only if it adds real insight.
