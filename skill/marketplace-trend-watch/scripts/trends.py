@@ -135,7 +135,9 @@ def accel_signal(series, today, window=7):
                    f"30-day sales {base_m:,}->{m[-1]:,} over {days}d, rising 2 snapshots in a row")
 
 
-def report(top=10):
+def report(top=10, price_min=None, price_max=None):
+    """price_min/max: products outside this range go to a separate short
+    'Outside price range' section (category signals, not direct competitors)."""
     days = [d for (d,) in con.execute("SELECT DISTINCT day FROM snap ORDER BY day")]
     if not days:
         print("no data yet"); return
@@ -161,13 +163,15 @@ def report(top=10):
     accel, fresh, new = [], [], []
     for key, c in cur.items():
         price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
+        inr = c["price"] is not None and (price_min is None or c["price"] >= price_min) \
+            and (price_max is None or c["price"] <= price_max)
         label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price} | {short_url(c['url']) or key[1]}"
         if key in prev:
             hit = accel_signal(hist.get(key, []), today)
             if hit:
-                accel.append((hit[0], f"{hit[1]}  {label}"))
+                accel.append((hit[0], f"{hit[1]}  {label}", inr))
         elif (key[0], c["kw"]) in searched_before and (c["monthly"] or 0) >= 300:
-            new.append((c["monthly"], f"monthly {c['monthly']:,}  {label}"))
+            new.append((c["monthly"], f"monthly {c['monthly']:,}  {label}", inr))
 
         monthly = c["monthly"] or 0
         if monthly >= 300:
@@ -179,22 +183,38 @@ def report(top=10):
                     pass
             share = monthly / c["total"] if c["total"] else None
             if age is not None and age <= 90:
-                fresh.append((monthly, f"launched {age}d ago, {monthly:,} sold last month  {label}"))
+                fresh.append((monthly, f"launched {age}d ago, {monthly:,} sold last month  {label}", inr))
             elif share is not None and share >= 0.35:
-                fresh.append((monthly * share, f"{share:4.0%} of all sales in last month ({monthly:,})  {label}"))
+                fresh.append((monthly * share, f"{share:4.0%} of all sales in last month ({monthly:,})  {label}", inr))
 
-    def section(title, items):
+    def section(title, items, n=top):
         print(f"\n## {title}")
-        for _, line in sorted(items, reverse=True)[:top] or [(0, "(none)")]:
+        for _, line in sorted(items, reverse=True)[:n] or [(0, "(none)")]:
             print("- " + line)
+
+    def inside(items):
+        return [(sc, line) for sc, line, ok in items if ok]
+
+    outside = []  # top 2 out-of-range items from each section
+    for name, items in (("accelerating", accel), ("new", new), ("fresh", fresh)):
+        if len(days) < 2 and name != "fresh":
+            continue
+        ranked = sorted([(sc, line) for sc, line, ok in items if not ok], reverse=True)
+        outside += [(-rank, f"[{name}] {line}") for rank, (sc, line) in enumerate(ranked[:2])]
+    if price_min is not None or price_max is not None:
+        lo = f"Rp{price_min:,.0f}" if price_min is not None else "any"
+        hi = f"Rp{price_max:,.0f}" if price_max is not None else "any"
+        print(f"Price range for the main sections: {lo} - {hi}")
 
     print(f"Snapshot {today}: {len(cur)} products, {len(days)} day(s) of history")
     if len(days) < 2:
         print("Baseline building: acceleration needs at least 2 days of snapshots.")
     else:
-        section("Accelerating (sales velocity jumped vs previous month)", accel)
-        section("New in the watchlist results", new)
-    section("Fresh & fast (new or recently surging products)", fresh)
+        section("Accelerating (sales velocity jumped vs previous month)", inside(accel))
+        section("New in the watchlist results", inside(new))
+    section("Fresh & fast (new or recently surging products)", inside(fresh))
+    if price_min is not None or price_max is not None:
+        section("Outside price range (category signals, not direct competitors)", outside, n=6)
 
 
 def stats():

@@ -41,6 +41,8 @@ DEFAULT_WATCHLIST = {
     "results_per_search": 20,
     "max_calls": 25,
     "seconds_between_calls": 7,
+    "price_min": 50000,     # report focus range (Rp); products outside it are shown
+    "price_max": 1500000,   # only briefly as category signals
 }
 WIB = datetime.timezone(datetime.timedelta(hours=7))  # Datapinter quota resets at midnight WIB
 trends.con.execute("CREATE TABLE IF NOT EXISTS calls(ts TEXT, day_wib TEXT, tool TEXT, keyword TEXT, ok INTEGER)")
@@ -225,7 +227,7 @@ def main():
     today = datetime.datetime.now(WIB).date().isoformat()
     used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
     print(f"# Datapinter units used today (WIB): {used} of 100")
-    trends.report(10)
+    trends.report(10, cfg.get("price_min"), cfg.get("price_max"))
 
 
 if __name__ == "__main__":

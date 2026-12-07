@@ -60,6 +60,11 @@ Use exactly this layout (one fact per line, blank line between items):
 🌱 BARU & LARIS
 (same item layout; 📈 line = "rilis <n> hari lalu, <n> terjual 30 hari terakhir")
 
+📡 SINYAL TREN (di luar Rp50rb–1,5jt)
+• <short name> · Rp17.200 · 2,4x → <what category is rising, max ~8 words>
+  🔗 <url>
+(one compact item per line, max 4; from "Outside price range")
+
 —
 <n> produk · <n>/100 unit Datapinter · <errors or "tanpa error">
 ```
@@ -73,6 +78,16 @@ Rules:
 - At most 5 items in NAIK CEPAT (from "Accelerating"), 3 in BARU DI HASIL
   PENCARIAN ("New in the watchlist results"), 3 in BARU & LARIS ("Fresh & fast").
   Prefer items relevant to Torch; skip near-duplicates (same seller, same product).
+- Price focus: the script's main sections (NAIK CEPAT, BARU DI HASIL PENCARIAN,
+  BARU & LARIS) only contain products inside the price range it prints
+  ("Price range for the main sections"), i.e. Torch's direct competitors. Cheaper
+  or pricier products are in "Outside price range": show them only in SINYAL TREN,
+  as hints about which product types are rising, never as price benchmarks. Use the
+  range the script prints in the SINYAL TREN heading. The Ringkasan may draw on both.
+- Never list the same product twice: if a product already appears in an earlier
+  section (NAIK CEPAT → BARU DI HASIL PENCARIAN → BARU & LARIS → SINYAL TREN),
+  skip it in later sections and pick the next item instead. You may add its extra
+  fact to the first entry's 📈 line (e.g. "· rilis 55 hari lalu").
 - If a section is empty, write one line: "(belum ada hari ini)". Don't pad it.
 - Numbers come from the script only: convert format, never change values.
   "Accelerating" uses the rolling 30-day sales figure, which must have risen on
