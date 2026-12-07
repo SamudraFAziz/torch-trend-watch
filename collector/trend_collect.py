@@ -198,6 +198,37 @@ async def collect(cfg, show_keys=False):
     return st
 
 
+AUTH_WORDS = ("401", "unauthor", "oauth", "invalid_grant", "login", "token")
+TOKEN_FILE = HERMES / "mcp-tokens" / "datapinter.json"
+LOGIN_DAYS = 30   # Datapinter ends a connection 30 days after its last token renewal
+LOGIN_WARN = 5    # warn this many days before
+
+
+def login_status():
+    """Print when the Datapinter login expires; a warning line if it is close.
+
+    Datapinter tokens carry no expiry date. Hermes renews the token on every use
+    (it rewrites datapinter.json), and Datapinter's "Sesi terhubung" page then shows
+    the connection ending 30 days after that renewal. So: expiry = file time + 30d.
+    A daily run keeps pushing it forward; it only runs out if nothing uses
+    Datapinter for ~30 days (e.g. the PC was off) or the session is disconnected.
+    """
+    if not TOKEN_FILE.exists():
+        print("# WARNING: DATAPINTER NOT LOGGED IN on this PC. Run: hermes mcp login datapinter")
+        return
+    renewed = datetime.datetime.fromtimestamp(TOKEN_FILE.stat().st_mtime, WIB)
+    expires = renewed + datetime.timedelta(days=LOGIN_DAYS)
+    left = (expires - datetime.datetime.now(WIB)).total_seconds() / 86400
+    when = expires.strftime("%Y-%m-%d %H:%M")
+    if left <= 0:
+        print(f"# WARNING: DATAPINTER LOGIN EXPIRED (estimated {when} WIB). Run: hermes mcp login datapinter")
+    elif left <= LOGIN_WARN:
+        print(f"# WARNING: DATAPINTER LOGIN EXPIRES IN {left:.0f} DAYS (estimated {when} WIB). "
+              f"Run: hermes mcp login datapinter")
+    else:
+        print(f"# Datapinter login OK until about {when} WIB (renews automatically on each run)")
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):  # product titles contain emoji; Windows consoles default to cp1252
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -215,8 +246,15 @@ def main():
         print("# Test run: REPORT_ONLY_ONCE flag found, no Datapinter calls made (data from last collection)")
     if not report_only:
         started = time.time()
-        st = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
+        try:
+            st = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
+        except Exception as e:  # e.g. login missing: report it and fall back to stored data
+            st = {"rows": [], "log": [f"Collection failed before any search: {e!r:.200}"],
+                  "calls": 0, "ok": 0, "bad": []}
         rows, log, calls, ok, bad = st["rows"], st["log"], st["calls"], st["ok"], st["bad"]
+        if not rows and any(w in " ".join(log).lower() for w in AUTH_WORDS):
+            print("# WARNING: DATAPINTER LOGIN FAILED. Nothing was collected today. "
+                  "On the Hermes PC run: hermes mcp login datapinter")
         (DATA_DIR / "last_collect.json").write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
         print(f"# Datapinter collection: {calls} calls, {ok} products saved, "
               f"{len(bad)} rejected, {time.time() - started:.0f}s")
@@ -227,6 +265,7 @@ def main():
     today = datetime.datetime.now(WIB).date().isoformat()
     used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
     print(f"# Datapinter units used today (WIB): {used} of 100")
+    login_status()
     trends.report(10, cfg.get("price_min"), cfg.get("price_max"))
 
 

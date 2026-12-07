@@ -88,6 +88,10 @@ Rules:
   section (NAIK CEPAT → BARU DI HASIL PENCARIAN → BARU & LARIS → SINYAL TREN),
   skip it in later sections and pick the next item instead. You may add its extra
   fact to the first entry's 📈 line (e.g. "· rilis 55 hari lalu").
+- If the script output has a line starting with "# WARNING:" (e.g. Datapinter
+  login failed or expiring), put it right under the title as the first thing:
+  "⚠️ <the warning in Indonesian>" plus the command to run
+  (`hermes mcp login datapinter`). Don't mention the login when there is no warning.
 - If a section is empty, write one line: "(belum ada hari ini)". Don't pad it.
 - Numbers come from the script only: convert format, never change values.
   "Accelerating" uses the rolling 30-day sales figure, which must have risen on
