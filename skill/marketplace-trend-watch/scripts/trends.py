@@ -29,6 +29,11 @@ con.execute("""CREATE TABLE IF NOT EXISTS snap(
   PRIMARY KEY(day, platform, product_id))""")
 if "created_at" not in [r[1] for r in con.execute("PRAGMA table_info(snap)")]:
     con.execute("ALTER TABLE snap ADD COLUMN created_at TEXT")
+# every (search keyword -> product) hit; snap keeps one row per product per day, so a
+# product found by two searches (e.g. "tas ransel" and "tas eiger") is only here twice
+con.execute("""CREATE TABLE IF NOT EXISTS seen(
+  day TEXT, platform TEXT, keyword TEXT, product_id TEXT, rank INTEGER,
+  PRIMARY KEY(day, platform, keyword, product_id))""")
 
 
 def num(v):
@@ -62,7 +67,7 @@ def save_rows(rows):
     """Store a list of product dicts; returns (saved, rejected_list)."""
     now = dt.datetime.now()
     ok, bad = 0, []
-    for r in rows:
+    for rank, r in enumerate(rows, 1):
         try:
             pid = str(r["product_id"]).strip()
             if not re.fullmatch(r"[\w.-]+", pid):
@@ -82,6 +87,8 @@ def save_rows(rows):
                 pid, r.get("title"), price,
                 None if total is None else int(total), None if monthly is None else int(monthly),
                 revenue, r.get("url"), (r.get("created_at") or None) and str(r["created_at"])[:10]))
+        con.execute("INSERT OR REPLACE INTO seen VALUES(?,?,?,?,?)", (
+            now.date().isoformat(), str(r["platform"]).lower(), r.get("keyword"), pid, rank))
         ok += 1
     con.commit()
     return ok, bad
@@ -135,9 +142,12 @@ def accel_signal(series, today, window=7):
                    f"30-day sales {base_m:,}->{m[-1]:,} over {days}d, rising 2 snapshots in a row")
 
 
-def report(top=10, price_min=None, price_max=None):
+def report(top=10, price_min=None, price_max=None, brand_keywords=()):
     """price_min/max: products outside this range go to a separate short
-    'Outside price range' section (category signals, not direct competitors)."""
+    'Outside price range' section (category signals, not direct competitors).
+    brand_keywords: searches like "tas eiger"; their products get their own
+    'Brand watch' section and stay out of the general sections unless a
+    general keyword found them too."""
     days = [d for (d,) in con.execute("SELECT DISTINCT day FROM snap ORDER BY day")]
     if not days:
         print("no data yet"); return
@@ -159,9 +169,17 @@ def report(top=10, price_min=None, price_max=None):
             "SELECT platform, product_id, day, monthly_sold FROM snap "
             "WHERE monthly_sold IS NOT NULL ORDER BY day"):
         hist.setdefault((p, i), []).append((day, monthly))
+    brands = set(brand_keywords)
+    hits = {}  # (platform, product_id) -> {keyword: rank} for today's searches
+    for p, kw, i, rank in con.execute(
+            "SELECT platform, keyword, product_id, rank FROM seen WHERE day=?", (today,)):
+        hits.setdefault((p, i), {})[kw] = rank
+    brand_only = {k for k, kws in hits.items() if kws and set(kws) <= brands}
 
     accel, fresh, new = [], [], []
     for key, c in cur.items():
+        if key in brand_only:
+            continue
         price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
         inr = c["price"] is not None and (price_min is None or c["price"] >= price_min) \
             and (price_max is None or c["price"] <= price_max)
@@ -215,6 +233,31 @@ def report(top=10, price_min=None, price_max=None):
     section("Fresh & fast (new or recently surging products)", inside(fresh))
     if price_min is not None or price_max is not None:
         section("Outside price range (category signals, not direct competitors)", outside, n=6)
+    if brands:
+        brand_watch(brand_keywords, cur, hits, hist, today)
+
+
+def brand_watch(brand_keywords, cur, hits, hist, today, per_brand=3):
+    """Top sellers per brand search (all prices), with acceleration when there is any."""
+    print("\n## Brand watch (best sellers per brand search, by 30-day sales)")
+    for kw in brand_keywords:
+        # marketplace search also returns other brands' bags ("tas torch" -> ARNIUS),
+        # so keep only titles that name the brand (last word of the keyword)
+        brand = kw.split()[-1].lower()
+        found = [(k, c) for k, c in cur.items()
+                 if kw in hits.get(k, {}) and brand in (c["title"] or "").lower()]
+        if not found:
+            print(f"### {kw}: (no products with '{brand}' in the title today)")
+            continue
+        found.sort(key=lambda kc: kc[1]["monthly"] or 0, reverse=True)
+        total = sum(c["monthly"] or 0 for _, c in found)
+        print(f"### {kw}: {len(found)} products, {total:,} sold in 30 days combined (top {per_brand}):")
+        for k, c in found[:per_brand]:
+            price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
+            hit = accel_signal(hist.get(k, []), today)
+            trend = f"  RISING {hit[1].split(';')[0].strip()}" if hit else ""
+            print(f"- {c['monthly'] or 0:,} sold/30d{trend}  [{k[0]}] {(c['title'] or '')[:80]} "
+                  f"@ Rp{price} | {short_url(c['url']) or k[1]}")
 
 
 def stats():

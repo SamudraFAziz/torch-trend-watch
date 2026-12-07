@@ -8,7 +8,11 @@
     "tote bag",
     "travel pouch",
     "tas umroh",
-    "packing cube"
+    "packing cube",
+    "tas lipat",
+    "tas laptop",
+    "sling bag pria",
+    "tas haji"
   ],
   "platforms": [
     "shopee",
@@ -16,8 +20,19 @@
     "lazada"
   ],
   "results_per_search": 20,
-  "max_calls": 25,
+  "max_calls": 50,
   "seconds_between_calls": 7,
   "price_min": 50000,
-  "price_max": 1500000
+  "price_max": 1500000,
+  "brand_keywords": [
+    "tas torch",
+    "tas eiger",
+    "tas consina",
+    "tas bodypack",
+    "tas exsport"
+  ],
+  "brand_platforms": [
+    "shopee",
+    "tiktok"
+  ]
 }

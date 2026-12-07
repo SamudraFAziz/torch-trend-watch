@@ -65,6 +65,13 @@ Use exactly this layout (one fact per line, blank line between items):
   🔗 <url>
 (one compact item per line, max 4; from "Outside price range")
 
+🏷️ PANTAUAN MEREK
+• Torch: <top product short name> · Rp… · <n> terjual/30 hari
+• Eiger: <top product> · Rp… · <n> terjual/30 hari 📈 2,1x
+• Consina / Bodypack / Exsport: same, one line each
+(from "Brand watch": the best seller per brand; add 📈 <ratio> only if the
+script says RISING; write "(tidak ada hasil)" if a brand had no results)
+
 —
 <n> produk · <n>/100 unit Datapinter · <errors or "tanpa error">
 ```
@@ -84,6 +91,11 @@ Rules:
   or pricier products are in "Outside price range": show them only in SINYAL TREN,
   as hints about which product types are rising, never as price benchmarks. Use the
   range the script prints in the SINYAL TREN heading. The Ringkasan may draw on both.
+- PANTAUAN MEREK shows how Torch's own products sell next to its competitors
+  (all prices, no price filter). If a competitor's product is RISING, or Torch's
+  best seller sells far less than a competitor's in the same kind of product,
+  mention it in the Ringkasan. Brand products are a separate view: they may
+  repeat a product from an earlier section; that is fine there.
 - Never list the same product twice: if a product already appears in an earlier
   section (NAIK CEPAT → BARU DI HASIL PENCARIAN → BARU & LARIS → SINYAL TREN),
   skip it in later sections and pick the next item instead. You may add its extra

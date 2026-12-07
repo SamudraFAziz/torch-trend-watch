@@ -36,10 +36,13 @@ WATCHLIST = DATA_DIR / "watchlist.json"
 DEFAULT_WATCHLIST = {
     "country": "ID",
     "keywords": ["tas selempang", "tas ransel", "waist bag", "tas travel",
-                 "tote bag", "travel pouch", "tas umroh", "packing cube"],
+                 "tote bag", "travel pouch", "tas umroh", "packing cube",
+                 "tas lipat", "tas laptop", "sling bag pria", "tas haji"],
     "platforms": ["shopee", "tiktok", "lazada"],
+    "brand_keywords": ["tas torch", "tas eiger", "tas consina", "tas bodypack", "tas exsport"],
+    "brand_platforms": ["shopee", "tiktok"],
     "results_per_search": 20,
-    "max_calls": 25,
+    "max_calls": 50,
     "seconds_between_calls": 7,
     "price_min": 50000,     # report focus range (Rp); products outside it are shown
     "price_max": 1500000,   # only briefly as category signals
@@ -132,7 +135,9 @@ async def collect(cfg, show_keys=False):
     with suppress_interactive_oauth():
         auth = get_manager().get_or_build_provider("datapinter", url, None)
 
-    jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]][: cfg["max_calls"]]
+    jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]]
+    jobs += [(p, k) for k in cfg.get("brand_keywords", []) for p in cfg.get("brand_platforms", [])]
+    jobs = jobs[: cfg["max_calls"]]
     st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False}
     seen_keys = set()
 
@@ -266,7 +271,7 @@ def main():
     used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
     print(f"# Datapinter units used today (WIB): {used} of 100")
     login_status()
-    trends.report(10, cfg.get("price_min"), cfg.get("price_max"))
+    trends.report(10, cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
 
 
 if __name__ == "__main__":
