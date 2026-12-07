@@ -72,6 +72,16 @@ Use exactly this layout (one fact per line, blank line between items):
 (from "Brand watch": the best seller per brand; add 📈 <ratio> only if the
 script says RISING; write "(tidak ada hasil)" if a brand had no results)
 
+📅 RINGKASAN MINGGUAN (<start date> – <end date>)
+(only when the script prints "## WEEKLY SUMMARY", i.e. on Mondays)
+• Kategori naik: tas umroh +2%, tas travel +2% · turun: … (max 3 each, skip ±0%)
+• Merek: Torch +5% · Eiger +12% · … (one line, skip if the script has none)
+• Kenaikan terbesar minggu ini:
+  1. <short name> · Rp92.500 · 745 → 946 terjual/30 hari (+27%)
+     🔗 <url>
+  (max 3, from "Biggest 30-day sales gains this week")
+• 💬 <1-2 sentences: what the week means for Torch>
+
 —
 <n> produk · <n>/100 unit Datapinter · <errors or "tanpa error">
 ```
@@ -104,6 +114,11 @@ Rules:
   login failed or expiring), put it right under the title as the first thing:
   "⚠️ <the warning in Indonesian>" plus the command to run
   (`hermes mcp login datapinter`). Don't mention the login when there is no warning.
+- RINGKASAN MINGGUAN compares only products found at both the start and the end
+  of the week, so the percentages are real sales changes, not a different result
+  list. It may repeat products from the daily sections. Leave the whole block out
+  when the script has no "## WEEKLY SUMMARY"; if it says there is not enough
+  history, write one line "(riwayat belum cukup)".
 - If a section is empty, write one line: "(belum ada hari ini)". Don't pad it.
 - Numbers come from the script only: convert format, never change values.
   "Accelerating" uses the rolling 30-day sales figure, which must have risen on

@@ -260,6 +260,74 @@ def brand_watch(brand_keywords, cur, hits, hist, today, per_brand=3):
                   f"@ Rp{price} | {short_url(c['url']) or k[1]}")
 
 
+def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
+    """Week-over-week summary: today's snapshot vs the oldest snapshot within the last 7 days."""
+    days = [d for (d,) in con.execute("SELECT DISTINCT day FROM snap ORDER BY day")]
+    print("\n## WEEKLY SUMMARY (Monday)")
+    if len(days) < 2:
+        print("(not enough history yet: needs snapshots from at least 2 different days)")
+        return
+    today = days[-1]
+    start = (dt.date.fromisoformat(today) - dt.timedelta(days=7)).isoformat()
+    # oldest day in the window that shares products with today (skips days from an old watchlist)
+    overlap = "SELECT 1 FROM snap a JOIN snap b ON a.platform=b.platform AND a.product_id=b.product_id " \
+              "WHERE a.day=? AND b.day=? LIMIT 1"
+    base = next((d for d in days if start <= d < today and con.execute(overlap, (d, today)).fetchone()), None)
+    if base is None:
+        print("(no snapshot from the last 7 days with the same products to compare against)")
+        return
+    print(f"Comparing {base} -> {today} ({(dt.date.fromisoformat(today) - dt.date.fromisoformat(base)).days} days)")
+
+    def kw_products(day):
+        """keyword -> {(platform, product_id): monthly_sold} (brand searches: brand-named titles only)"""
+        if con.execute("SELECT 1 FROM seen WHERE day=? LIMIT 1", (day,)).fetchone():
+            q = ("SELECT s.keyword, n.platform, n.product_id, n.title, n.monthly_sold FROM seen s JOIN snap n "
+                 "ON n.day=s.day AND n.platform=s.platform AND n.product_id=s.product_id WHERE s.day=?")
+        else:  # days before the seen table existed: one keyword per product
+            q = "SELECT keyword, platform, product_id, title, monthly_sold FROM snap WHERE day=?"
+        out = {}
+        for kw, p, i, title, monthly in con.execute(q, (day,)):
+            if kw in brand_keywords and kw.split()[-1].lower() not in (title or "").lower():
+                continue
+            out.setdefault(kw, {})[(p, i)] = monthly or 0
+        return out
+
+    # compare only products found on both days, so a changed result list doesn't count as growth
+    pa, pb = kw_products(base), kw_products(today)
+    a, b, n = {}, {}, {}
+    for k in pb:
+        both = pb[k].keys() & pa.get(k, {}).keys()
+        a[k] = sum(pa[k][x] for x in both)
+        b[k] = sum(pb[k][x] for x in both)
+        n[k] = len(both)
+    rows = [(b[k] - a[k], k) for k in b if a[k] > 0]
+    general = sorted([r for r in rows if r[1] not in brand_keywords], reverse=True)
+    print("\n### Categories (30-day sales of products found on both days, start -> now)")
+    for diff, k in general:
+        print(f"- {k}: {a[k]:,} -> {b[k]:,} ({diff / a[k]:+.0%}, {n[k]} products)")
+    if brand_keywords:
+        print("\n### Brands (30-day sales, brand-named products only)")
+        for diff, k in sorted([r for r in rows if r[1] in brand_keywords], reverse=True):
+            print(f"- {k}: {a[k]:,} -> {b[k]:,} ({diff / a[k]:+.0%}, {n[k]} products)")
+
+    old = {(p, i): m for p, i, m in con.execute(
+        "SELECT platform, product_id, monthly_sold FROM snap WHERE day=? AND monthly_sold>0", (base,))}
+    risers = []
+    for p, i, title, price, m, url in con.execute(
+            "SELECT platform, product_id, title, price, monthly_sold, url FROM snap WHERE day=?", (today,)):
+        if (p, i) not in old or m is None or price is None:
+            continue
+        if (price_min is not None and price < price_min) or (price_max is not None and price > price_max):
+            continue
+        diff = m - old[(p, i)]
+        if diff >= 30:
+            risers.append((diff, f"{old[(p, i)]:,} -> {m:,} sold/30d (+{diff:,}, {diff / old[(p, i)]:+.0%})  "
+                                 f"[{p}] {(title or '')[:80]} @ Rp{price:,.0f} | {short_url(url) or i}"))
+    print(f"\n### Biggest 30-day sales gains this week (in price range, top {top})")
+    for _, line in sorted(risers, reverse=True)[:top] or [(0, "(none)")]:
+        print("- " + line)
+
+
 def stats():
     for row in con.execute("SELECT day, platform, COUNT(*) FROM snap GROUP BY day, platform ORDER BY day"):
         print(*row)

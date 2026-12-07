@@ -12,6 +12,7 @@ Manual run (from PowerShell):
 Options:  --report-only   skip Datapinter calls, just print the report
           --keys          print the raw field names of the first result per tool
           --usage         show how many Datapinter calls the collector made today (WIB)
+          --weekly        add the weekly summary (otherwise only on Mondays)
 """
 import asyncio
 import datetime
@@ -272,6 +273,11 @@ def main():
     print(f"# Datapinter units used today (WIB): {used} of 100")
     login_status()
     trends.report(10, cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
+    weekly_once = DATA_DIR / "WEEKLY_ONCE"  # create this file to add the weekly summary to the next run (test)
+    if datetime.date.today().weekday() == 0 or "--weekly" in sys.argv or weekly_once.exists():
+        if weekly_once.exists():
+            weekly_once.unlink()
+        trends.weekly(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
 
 
 if __name__ == "__main__":

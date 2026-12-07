@@ -31,6 +31,7 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 | 🌱 Baru & laris | launched in the last 90 days, or most of its sales came in the last 30 days |
 | 📡 Sinyal tren | strong products outside the price range: category hints, not direct competitors |
 | 🏷️ Pantauan merek | best seller per brand search (Torch and competitors), any price, flagged when rising |
+| 📅 Ringkasan mingguan | Mondays only: week-over-week change per category and brand, plus the biggest 30-day sales gains (same products at both ends of the week) |
 
 The first three only contain products inside the price range (`price_min` -
 `price_max`). A product is listed only once, in the first section it fits.
@@ -87,6 +88,9 @@ hermes cron resume trend-watch; hermes cron run trend-watch; hermes cron pause t
 When the collector finds `data/REPORT_ONLY_ONCE` it skips Datapinter once (report
 from stored data) and deletes the file, so the next run collects normally again.
 Leave out the `pause` if the schedule should stay on.
+
+To include the Monday weekly summary in a test on another day, also run
+`New-Item data\WEEKLY_ONCE` (or add `--weekly` to the collector command).
 
 ## How Hermes finds these files
 
