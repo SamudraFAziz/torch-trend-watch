@@ -28,9 +28,9 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 |---|---|
 | 🚀 Naik cepat | 30-day sales rose on the last 2 snapshots in a row and the recent pace is >= 1.5x the old pace. Needs 3+ days of data. |
 | 🆕 Baru di hasil pencarian | product not seen before in a search that was already watched, with >= 300 sales in 30 days |
-| 🌱 Baru & laris | launched in the last 90 days, or most of its sales came in the last 30 days |
+| 🌱 Baru & laris | >= 300 sales in 30 days and launched in the last 180 days, or at least 20% of all-time sales came in the last 30 days (`FRESH_DAYS` / `FRESH_SHARE` in trends.py; search results are sorted by best sellers, so new products are rare) |
 | 📡 Sinyal tren | strong products outside the price range: category hints, not direct competitors |
-| 🏷️ Pantauan merek | best seller per brand search (Torch and competitors), any price, flagged when rising |
+| 🏷️ Pantauan merek | best seller per brand search (Torch and competitors), any price, flagged when rising. Likely fakes are left out: titles with "kw", "bukan ori", "replika" etc., and prices below Rp30.000 or below 20% of the brand's median price (sellers put "Consina" or "Arei" in the titles of other brands' bags) |
 | 📅 Ringkasan mingguan | Mondays only: week-over-week change per category and brand, plus the biggest 30-day sales gains (same products at both ends of the week) |
 
 ### Weekly PDF (Mondays)
@@ -67,7 +67,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `country` | `ID` | marketplace country |
 | `keywords` | 12 product keywords | search terms (each costs 1 unit per platform) |
 | `platforms` | shopee, tiktok, lazada | |
-| `brand_keywords` | tas torch, tas eiger, tas consina, tas bodypack, tas exsport | brand searches for the 🏷️ Pantauan merek section |
+| `brand_keywords` | tas torch, tas eiger, tas arei, tas bodypack, tas exsport | brand searches for the 🏷️ Pantauan merek section |
 | `brand_platforms` | shopee, tiktok | platforms for the brand searches |
 | `results_per_search` | 20 | products per search |
 | `max_calls` | 50 | hard cap on Datapinter calls per run (now 12x3 + 5x2 = 46) |

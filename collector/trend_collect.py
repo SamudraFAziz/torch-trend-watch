@@ -41,7 +41,7 @@ DEFAULT_WATCHLIST = {
                  "tote bag", "travel pouch", "tas umroh", "packing cube",
                  "tas lipat", "tas laptop", "sling bag pria", "tas haji"],
     "platforms": ["shopee", "tiktok", "lazada"],
-    "brand_keywords": ["tas torch", "tas eiger", "tas consina", "tas bodypack", "tas exsport"],
+    "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport"],
     "brand_platforms": ["shopee", "tiktok"],
     "results_per_search": 20,
     "max_calls": 50,

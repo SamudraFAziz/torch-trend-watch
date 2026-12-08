@@ -68,7 +68,7 @@ Use exactly this layout (one fact per line, blank line between items):
 🏷️ PANTAUAN MEREK
 • Torch: <top product short name> · Rp… · <n> terjual/30 hari
 • Eiger: <top product> · Rp… · <n> terjual/30 hari 📈 2,1x
-• Consina / Bodypack / Exsport: same, one line each
+• Arei / Bodypack / Exsport: same, one line each
 (from "Brand watch": the best seller per brand; add 📈 <ratio> only if the
 script says RISING; write "(tidak ada hasil)" if a brand had no results)
 
@@ -101,6 +101,10 @@ Rules:
   or pricier products are in "Outside price range": show them only in SINYAL TREN,
   as hints about which product types are rising, never as price benchmarks. Use the
   range the script prints in the SINYAL TREN heading. The Ringkasan may draw on both.
+- Brand watch already leaves out likely fakes (titles saying "kw"/"bukan ori", or
+  prices far below the brand's normal range; the script says how many). Don't add them
+  back. If many were left out for Torch itself, mention it in the Ringkasan: someone
+  is selling other bags under the Torch name.
 - PANTAUAN MEREK shows how Torch's own products sell next to its competitors
   (all prices, no price filter). If a competitor's product is RISING, or Torch's
   best seller sells far less than a competitor's in the same kind of product,
@@ -144,7 +148,11 @@ Rules:
 - Your final reply is ALWAYS the Telegram report in the format above, never a note
   about tools, commands or verification. If a tool failed, still send the report and
   add one short line about it in the footer.
-- If a section is empty, write one line: "(belum ada hari ini)". Don't pad it.
+- If a section is empty, write one line. Pick the reason:
+  - the script listed nothing for it → "(belum ada hari ini)"
+  - the script did list products, but all of them already appear in an earlier
+    section → name where, e.g. "(produk baru hari ini sudah tampil di Naik Cepat)"
+  Don't pad it.
 - Numbers come from the script only: convert format, never change values.
   "Accelerating" uses the rolling 30-day sales figure, which must have risen on
   the last 2 snapshots in a row, so these are sustained rises, not one-day jumps.
@@ -153,7 +161,7 @@ Rules:
 - Context for 🎯 Torch: Torch (torch.id) is a Bandung travel-gear brand making
   nylon bags, pouches and Haji/Umroh gear (mostly Rp100k-500k). Say whether Torch
   could make a better/sturdier version, and if the seller is Torch itself or a
-  known competitor (Eiger, Bodypack, Exsport, Consina...), say so.
+  known competitor (Eiger, Bodypack, Exsport, Arei, Consina...), say so.
 - Footer: number of products in the snapshot (the script's "Snapshot <day>: N
   products" line, not the number of items you listed), "Datapinter units used
   today" from the script, and any collection errors (e.g. a platform/keyword with

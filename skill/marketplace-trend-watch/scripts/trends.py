@@ -142,6 +142,10 @@ def accel_signal(series, today, window=7):
                    f"30-day sales {base_m:,}->{m[-1]:,} over {days}d, rising 2 snapshots in a row")
 
 
+FRESH_DAYS = 180    # "Fresh & fast": launched at most this many days ago ...
+FRESH_SHARE = 0.20  # ... or this share of all-time sales came in the last 30 days
+
+
 def report(top=10, price_min=None, price_max=None, brand_keywords=()):
     """price_min/max: products outside this range go to a separate short
     'Outside price range' section (category signals, not direct competitors).
@@ -200,9 +204,11 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
                 except ValueError:
                     pass
             share = monthly / c["total"] if c["total"] else None
-            if age is not None and age <= 90:
+            # results are sorted by best sellers, so truly new products are rare there:
+            # launched within ~6 months, or at least 20% of all-time sales in the last month
+            if age is not None and age <= FRESH_DAYS:
                 fresh.append((monthly, f"launched {age}d ago, {monthly:,} sold last month  {label}", inr))
-            elif share is not None and share >= 0.35:
+            elif share is not None and share >= FRESH_SHARE:
                 fresh.append((monthly * share, f"{share:4.0%} of all sales in last month ({monthly:,})  {label}", inr))
 
     def section(title, items, n=top):
@@ -237,6 +243,23 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
         brand_watch(brand_keywords, cur, hits, hist, today)
 
 
+# Sellers put big brand names in titles of other brands' bags ("...Consina" with a
+# ZEEGER logo, "bukan ori" in the description). The description isn't in our data,
+# so drop titles that admit it and products priced far below the brand's own median.
+FAKE_WORDS = re.compile(r"(kw\s*\d*|bukan ori|non ori|replika|replica|mirip|grade ori|ori grade|super copy)", re.I)
+FAKE_PRICE_SHARE = 0.2  # below 20% of the brand's median price = likely fake / other brand
+FAKE_PRICE_MIN = 30_000  # no genuine Torch/Eiger/Exsport/Bodypack/Arei bag sells below this (cheapest seen: Rp61k)
+
+
+def genuine(items, title_of, price_of):
+    """Filter one brand's products. Returns (kept, dropped_count)."""
+    prices = sorted(p for p in (price_of(x) for x in items) if p)
+    floor = max(prices[len(prices) // 2] * FAKE_PRICE_SHARE if prices else 0, FAKE_PRICE_MIN)
+    kept = [x for x in items if not FAKE_WORDS.search(title_of(x) or "")
+            and not (price_of(x) and price_of(x) < floor)]
+    return kept, len(items) - len(kept)
+
+
 def brand_watch(brand_keywords, cur, hits, hist, today, per_brand=3):
     """Top sellers per brand search (all prices), with acceleration when there is any."""
     print("\n## Brand watch (best sellers per brand search, by 30-day sales)")
@@ -246,12 +269,14 @@ def brand_watch(brand_keywords, cur, hits, hist, today, per_brand=3):
         brand = kw.split()[-1].lower()
         found = [(k, c) for k, c in cur.items()
                  if kw in hits.get(k, {}) and brand in (c["title"] or "").lower()]
+        found, dropped = genuine(found, lambda kc: kc[1]["title"], lambda kc: kc[1]["price"])
         if not found:
             print(f"### {kw}: (no products with '{brand}' in the title today)")
             continue
         found.sort(key=lambda kc: kc[1]["monthly"] or 0, reverse=True)
         total = sum(c["monthly"] or 0 for _, c in found)
-        print(f"### {kw}: {len(found)} products, {total:,} sold in 30 days combined (top {per_brand}):")
+        fakes = f"; {dropped} likely fakes/other brands left out" if dropped else ""
+        print(f"### {kw}: {len(found)} products, {total:,} sold in 30 days combined{fakes} (top {per_brand}):")
         for k, c in found[:per_brand]:
             price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
             hit = accel_signal(hist.get(k, []), today)
@@ -293,6 +318,9 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
             if kw in brand_keywords and kw.split()[-1].lower() not in (title or "").lower():
                 continue
             out.setdefault(kw, {})[(p, i)] = (monthly or 0, price, title, url)
+        for kw in set(out) & set(brand_keywords):
+            kept, _ = genuine(list(out[kw].items()), lambda kv: kv[1][2], lambda kv: kv[1][1])
+            out[kw] = dict(kept)
         return out
 
     def pct(values, q):
