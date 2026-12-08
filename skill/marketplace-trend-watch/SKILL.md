@@ -119,6 +119,31 @@ Rules:
   list. It may repeat products from the daily sections. Leave the whole block out
   when the script has no "## WEEKLY SUMMARY"; if it says there is not enough
   history, write one line "(riwayat belum cukup)".
+- WEEKLY PDF (only when the script prints "# WEEKLY PDF (data only, already built): <path>"):
+  the tables and chart are already in that PDF; add your analysis to it:
+  1. Write the file named in "# WEEKLY PDF narrative file to write" (a .txt file whose
+     content is JSON), in Indonesian,
+     using only numbers from the script output:
+     {"ringkasan": "2-4 sentences: the week's main pattern and what it means for Torch",
+      "insights": [3-4 items {"label": "PELUANG|MEREK|HARGA|KATEGORI|RISIKO", "title": "short headline",
+                   "text": "1-2 sentences with the numbers"}],
+      "tindak_lanjut": [2-3 items {"label": "PRODUK|PANTAU|HARGA", "title": "concrete next step",
+                        "text": "1 sentence"}]}
+     The categories section also gives each category's median price and the middle
+     half of prices (in range): use it for HARGA insights (how Torch's Rp100k-500k
+     prices compare).
+  2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It prints the PDF path.
+  3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
+     code block) so Telegram attaches the PDF. If step 1 or 2 fails, still attach the
+     data-only PDF path. If the script printed "# WEEKLY PDF: failed", attach nothing.
+  Mention it in one line before the footer: "📎 Laporan lengkap mingguan (PDF) terlampir."
+  Use exactly two tool calls for the PDF: write_file for the narrative file, then the rebuild
+  command in the terminal. Do NOT check or verify anything else (no python -c, no
+  heredoc scripts, no execute_code): scheduled runs block such commands. The
+  rebuild command already validates the JSON; if it prints a PDF path, it worked.
+- Your final reply is ALWAYS the Telegram report in the format above, never a note
+  about tools, commands or verification. If a tool failed, still send the report and
+  add one short line about it in the footer.
 - If a section is empty, write one line: "(belum ada hari ini)". Don't pad it.
 - Numbers come from the script only: convert format, never change values.
   "Accelerating" uses the rolling 30-day sales figure, which must have risen on

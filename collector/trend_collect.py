@@ -30,6 +30,7 @@ site.addsitedir(str(HERMES / "hermes-agent" / "venv" / "Lib" / "site-packages"))
 sys.path.insert(0, str(HERMES / "hermes-agent"))
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))
+sys.path.insert(0, str(PROJECT / "collector"))  # weekly_pdf.py
 import trends  # noqa: E402
 
 DATA_DIR = trends.DATA_DIR
@@ -277,7 +278,24 @@ def main():
     if datetime.date.today().weekday() == 0 or "--weekly" in sys.argv or weekly_once.exists():
         if weekly_once.exists():
             weekly_once.unlink()
-        trends.weekly(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
+        w = trends.weekly(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
+        if "error" not in w:
+            weekly_pdf_step(w["today"])
+
+
+def weekly_pdf_step(day):
+    """Build the data-only weekly PDF now, so a PDF exists even if the agent's step fails,
+    and print the exact command the agent uses to rebuild it with its narrative."""
+    import weekly_pdf  # collector/weekly_pdf.py
+    try:
+        pdf = weekly_pdf.build()
+    except BaseException as ex:  # never let the PDF break the daily report
+        print(f"\n# WEEKLY PDF: failed ({ex}); send the text report only")
+        return
+    narrative = weekly_pdf.REPORTS / f"narasi-{day}.txt"
+    print(f"\n# WEEKLY PDF (data only, already built): {pdf}")
+    print(f"# WEEKLY PDF narrative file to write: {narrative}")
+    print(f'# WEEKLY PDF rebuild command: "{sys.executable}" "{pathlib.Path(weekly_pdf.__file__)}" "{narrative}"')
 
 
 if __name__ == "__main__":

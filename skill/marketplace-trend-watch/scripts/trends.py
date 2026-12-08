@@ -260,13 +260,12 @@ def brand_watch(brand_keywords, cur, hits, hist, today, per_brand=3):
                   f"@ Rp{price} | {short_url(c['url']) or k[1]}")
 
 
-def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
-    """Week-over-week summary: today's snapshot vs the oldest snapshot within the last 7 days."""
+def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
+    """Week-over-week numbers: today's snapshot vs the oldest snapshot within the last 7 days
+    that shares products with today. Returns a dict, or {"error": text} when there is no history."""
     days = [d for (d,) in con.execute("SELECT DISTINCT day FROM snap ORDER BY day")]
-    print("\n## WEEKLY SUMMARY (Monday)")
     if len(days) < 2:
-        print("(not enough history yet: needs snapshots from at least 2 different days)")
-        return
+        return {"error": "not enough history yet: needs snapshots from at least 2 different days"}
     today = days[-1]
     start = (dt.date.fromisoformat(today) - dt.timedelta(days=7)).isoformat()
     # oldest day in the window that shares products with today (skips days from an old watchlist)
@@ -274,58 +273,103 @@ def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
               "WHERE a.day=? AND b.day=? LIMIT 1"
     base = next((d for d in days if start <= d < today and con.execute(overlap, (d, today)).fetchone()), None)
     if base is None:
-        print("(no snapshot from the last 7 days with the same products to compare against)")
-        return
-    print(f"Comparing {base} -> {today} ({(dt.date.fromisoformat(today) - dt.date.fromisoformat(base)).days} days)")
+        return {"error": "no snapshot from the last 7 days with the same products to compare against"}
+
+    def in_range(price):
+        return price is not None and (price_min is None or price >= price_min) \
+            and (price_max is None or price <= price_max)
 
     def kw_products(day):
-        """keyword -> {(platform, product_id): monthly_sold} (brand searches: brand-named titles only)"""
+        """keyword -> {(platform, product_id): (monthly_sold, price, title, url)}
+        (brand searches: brand-named titles only)"""
         if con.execute("SELECT 1 FROM seen WHERE day=? LIMIT 1", (day,)).fetchone():
-            q = ("SELECT s.keyword, n.platform, n.product_id, n.title, n.monthly_sold FROM seen s JOIN snap n "
+            q = ("SELECT s.keyword, n.platform, n.product_id, n.title, n.monthly_sold, n.price, n.url "
+                 "FROM seen s JOIN snap n "
                  "ON n.day=s.day AND n.platform=s.platform AND n.product_id=s.product_id WHERE s.day=?")
         else:  # days before the seen table existed: one keyword per product
-            q = "SELECT keyword, platform, product_id, title, monthly_sold FROM snap WHERE day=?"
+            q = "SELECT keyword, platform, product_id, title, monthly_sold, price, url FROM snap WHERE day=?"
         out = {}
-        for kw, p, i, title, monthly in con.execute(q, (day,)):
+        for kw, p, i, title, monthly, price, url in con.execute(q, (day,)):
             if kw in brand_keywords and kw.split()[-1].lower() not in (title or "").lower():
                 continue
-            out.setdefault(kw, {})[(p, i)] = monthly or 0
+            out.setdefault(kw, {})[(p, i)] = (monthly or 0, price, title, url)
         return out
+
+    def pct(values, q):
+        v = sorted(values)
+        return v[min(len(v) - 1, int(q * (len(v) - 1) + 0.5))]
 
     # compare only products found on both days, so a changed result list doesn't count as growth
     pa, pb = kw_products(base), kw_products(today)
-    a, b, n = {}, {}, {}
+    cats, brands = [], []
     for k in pb:
         both = pb[k].keys() & pa.get(k, {}).keys()
-        a[k] = sum(pa[k][x] for x in both)
-        b[k] = sum(pb[k][x] for x in both)
-        n[k] = len(both)
-    rows = [(b[k] - a[k], k) for k in b if a[k] > 0]
-    general = sorted([r for r in rows if r[1] not in brand_keywords], reverse=True)
-    print("\n### Categories (30-day sales of products found on both days, start -> now)")
-    for diff, k in general:
-        print(f"- {k}: {a[k]:,} -> {b[k]:,} ({diff / a[k]:+.0%}, {n[k]} products)")
-    if brand_keywords:
-        print("\n### Brands (30-day sales, brand-named products only)")
-        for diff, k in sorted([r for r in rows if r[1] in brand_keywords], reverse=True):
-            print(f"- {k}: {a[k]:,} -> {b[k]:,} ({diff / a[k]:+.0%}, {n[k]} products)")
+        a = sum(pa[k][x][0] for x in both)
+        b = sum(pb[k][x][0] for x in both)
+        prices = [v[1] for v in pb[k].values() if in_range(v[1])]
+        row = {"keyword": k, "start": a, "end": b, "change": (b - a) / a if a else None,
+               "products": len(both), "results": len(pb[k]),
+               "price_median": pct(prices, .5) if prices else None,
+               "price_p25": pct(prices, .25) if prices else None,
+               "price_p75": pct(prices, .75) if prices else None}
+        if k in brand_keywords:
+            top_item = max(pb[k].values(), key=lambda v: v[0])
+            row.update(total_now=sum(v[0] for v in pb[k].values()), top_title=top_item[2],
+                       top_price=top_item[1], top_monthly=top_item[0], top_url=short_url(top_item[3]))
+            brands.append(row)
+        elif a > 0:
+            cats.append(row)
+    cats.sort(key=lambda r: r["change"], reverse=True)
+    brands.sort(key=lambda r: r.get("total_now", 0), reverse=True)
 
     old = {(p, i): m for p, i, m in con.execute(
         "SELECT platform, product_id, monthly_sold FROM snap WHERE day=? AND monthly_sold>0", (base,))}
     risers = []
     for p, i, title, price, m, url in con.execute(
             "SELECT platform, product_id, title, price, monthly_sold, url FROM snap WHERE day=?", (today,)):
-        if (p, i) not in old or m is None or price is None:
-            continue
-        if (price_min is not None and price < price_min) or (price_max is not None and price > price_max):
+        if (p, i) not in old or m is None or not in_range(price):
             continue
         diff = m - old[(p, i)]
         if diff >= 30:
-            risers.append((diff, f"{old[(p, i)]:,} -> {m:,} sold/30d (+{diff:,}, {diff / old[(p, i)]:+.0%})  "
-                                 f"[{p}] {(title or '')[:80]} @ Rp{price:,.0f} | {short_url(url) or i}"))
+            risers.append({"platform": p, "title": title or "", "price": price, "start": old[(p, i)],
+                           "end": m, "gain": diff, "change": diff / old[(p, i)], "url": short_url(url) or i})
+    risers.sort(key=lambda r: r["gain"], reverse=True)
+    return {"base": base, "today": today,
+            "days": (dt.date.fromisoformat(today) - dt.date.fromisoformat(base)).days,
+            "snapshot_products": con.execute("SELECT COUNT(*) FROM snap WHERE day=?", (today,)).fetchone()[0],
+            "searches": con.execute("SELECT COUNT(DISTINCT platform || '|' || keyword) FROM seen WHERE day=?",
+                                    (today,)).fetchone()[0],
+            "price_min": price_min, "price_max": price_max,
+            "categories": cats, "brands": brands, "risers": risers[:top], "risers_total": len(risers)}
+
+
+def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
+    """Print the week-over-week summary (Mondays) for the agent."""
+    print("\n## WEEKLY SUMMARY (Monday)")
+    w = weekly_data(price_min, price_max, brand_keywords, top=top)
+    if "error" in w:
+        print(f"({w['error']})")
+        return w
+    print(f"Comparing {w['base']} -> {w['today']} ({w['days']} days)")
+    print("\n### Categories (30-day sales of products found on both days, start -> now; in-range price spread today)")
+    for c in w["categories"]:
+        spread = (f"; price median Rp{c['price_median']:,.0f} (mid half Rp{c['price_p25']:,.0f}-{c['price_p75']:,.0f})"
+                  if c["price_median"] else "")
+        print(f"- {c['keyword']}: {c['start']:,} -> {c['end']:,} ({c['change']:+.1%}, {c['products']} products){spread}")
+    if brand_keywords:
+        print("\n### Brands (30-day sales, brand-named products only)")
+        for c in w["brands"]:
+            change = f"{c['start']:,} -> {c['end']:,} ({c['change']:+.1%}, {c['products']} products)" \
+                if c["change"] is not None else "(no earlier data to compare)"
+            print(f"- {c['keyword']}: {change}")
     print(f"\n### Biggest 30-day sales gains this week (in price range, top {top})")
-    for _, line in sorted(risers, reverse=True)[:top] or [(0, "(none)")]:
-        print("- " + line)
+    for r in w["risers"] or [None]:
+        if r is None:
+            print("- (none)")
+            continue
+        print(f"- {r['start']:,} -> {r['end']:,} sold/30d (+{r['gain']:,}, {r['change']:+.1%})  "
+              f"[{r['platform']}] {r['title'][:80]} @ Rp{r['price']:,.0f} | {r['url']}")
+    return w
 
 
 def stats():
