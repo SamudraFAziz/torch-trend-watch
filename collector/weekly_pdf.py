@@ -10,13 +10,15 @@ the optional narrative file (JSON text; .txt so Hermes does not treat it as code
      "tindak_lanjut": [{"label": "PRODUK",  "title": "...", "text": "..."}, ...]}
 
 Without it the PDF still has all data plus a short automatic summary.
-The HTML is printed to PDF with Microsoft Edge (headless), which ships with Windows.
+The HTML is printed to PDF with a headless Chromium-family browser: Microsoft Edge on Windows
+(ships with it), Chromium or Google Chrome on Linux (or set PDF_BROWSER to its path).
 """
 import datetime
 import html
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +33,16 @@ BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustu
 PLATFORM = {"shopee": "Shopee", "tiktok": "TikTok Shop", "lazada": "Lazada", "tokopedia": "Tokopedia"}
 EDGE = [pathlib.Path(os.environ.get(v, "")) / "Microsoft/Edge/Application/msedge.exe"
         for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+# Google Chrome (.deb) first: Ubuntu's snap Chromium has its own /tmp and cannot read the temp HTML.
+LINUX_BROWSERS = ("google-chrome", "google-chrome-stable", "microsoft-edge", "chromium", "chromium-browser")
+
+
+def find_browser():
+    if os.environ.get("PDF_BROWSER"):
+        return pathlib.Path(os.environ["PDF_BROWSER"])
+    if os.name == "nt":
+        return next((p for p in EDGE if p.is_file()), None)
+    return next((pathlib.Path(w) for w in map(shutil.which, LINUX_BROWSERS) if w), None)
 
 
 def e(s):
@@ -259,17 +271,19 @@ gunakan sebagai sinyal, bukan angka pasti).</p>
 
 
 def to_pdf(html_text, out):
-    edge = next((p for p in EDGE if p.is_file()), None)
-    if not edge:
-        raise SystemExit("Microsoft Edge not found; cannot print the PDF")
+    browser = find_browser()
+    if not browser:
+        raise SystemExit("No Edge/Chromium/Chrome found; cannot print the PDF (set PDF_BROWSER)")
     with tempfile.TemporaryDirectory() as tmp:
         src = pathlib.Path(tmp) / "report.html"
         src.write_text(html_text, encoding="utf-8")
-        subprocess.run([str(edge), "--headless", "--disable-gpu", "--no-pdf-header-footer",
-                        f"--user-data-dir={tmp}\\profile", f"--print-to-pdf={out}", src.as_uri()],
-                       check=True, timeout=120, capture_output=True)
+        args = [str(browser), "--headless", "--disable-gpu", "--no-pdf-header-footer",
+                f"--user-data-dir={pathlib.Path(tmp) / 'profile'}", f"--print-to-pdf={out}"]
+        if os.name != "nt":
+            args.append("--no-sandbox")  # Chromium refuses to start as root without it
+        subprocess.run(args + [src.as_uri()], check=True, timeout=120, capture_output=True)
     if not out.is_file():
-        raise SystemExit("Edge did not write the PDF")
+        raise SystemExit(f"{browser.name} did not write the PDF")
     return out
 
 

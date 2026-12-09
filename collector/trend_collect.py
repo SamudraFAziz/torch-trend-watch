@@ -7,8 +7,10 @@ is handed to the agent, which only writes the summary.
 
 Edit the watchlist in <project>/data/watchlist.json (created on first run).
 
-Manual run (from PowerShell):
+Manual run, Windows (PowerShell):
   & "$env:LOCALAPPDATA\\hermes\\hermes-agent\\venv\\Scripts\\python.exe" "$HOME\\Documents\\torch-trend-watch\\collector\\trend_collect.py"
+Manual run, Linux:
+  ~/.hermes/hermes-agent/venv/bin/python ~/torch-trend-watch/collector/trend_collect.py
 Options:  --report-only   skip Datapinter calls, just print the report
           --keys          print the raw field names of the first result per tool
           --usage         show how many Datapinter calls the collector made today (WIB)
@@ -23,10 +25,19 @@ import site
 import sys
 import time
 
-HERMES = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
+# Hermes home: HERMES_HOME if set, else %LOCALAPPDATA%\hermes (Windows) or ~/.hermes (Linux).
+if os.environ.get("HERMES_HOME"):
+    HERMES = pathlib.Path(os.environ["HERMES_HOME"]).expanduser()
+elif os.name == "nt":
+    HERMES = pathlib.Path(os.environ.get("LOCALAPPDATA", "")) / "hermes"
+else:
+    HERMES = pathlib.Path.home() / ".hermes"
 # Hermes cron runs this with the base Python + PYTHONPATH, which skips the venv's
 # .pth files; pywin32 (needed by the mcp package on Windows) relies on them.
-site.addsitedir(str(HERMES / "hermes-agent" / "venv" / "Lib" / "site-packages"))
+VENV = HERMES / "hermes-agent" / "venv"
+for packages in [VENV / "Lib" / "site-packages", *sorted(VENV.glob("lib/python3*/site-packages"))]:
+    if packages.is_dir():
+        site.addsitedir(str(packages))
 sys.path.insert(0, str(HERMES / "hermes-agent"))
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))

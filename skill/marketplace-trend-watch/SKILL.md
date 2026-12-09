@@ -17,14 +17,16 @@ trending / rising on Indonesian or Southeast Asian marketplaces.
 ## How the data arrives
 
 The cron job runs `trend_collect.py` before you start. It calls Datapinter
-directly, saves snapshots to `C:/Users/Asus/Documents/torch-trend-watch/data/trends.db`, and its output
+directly, saves snapshots to `data/trends.db` in the torch-trend-watch project folder, and its output
 (collection log + trend report) is included in your prompt.
 
 **Do not call Datapinter search tools to re-collect data.** The collection is
 already done and every call costs daily quota (100 units/day).
 
-If the script output is missing (e.g. the user invoked this skill by hand), run:
-`C:/Users/Asus/AppData/Local/hermes/hermes-agent/venv/Scripts/python.exe C:/Users/Asus/Documents/torch-trend-watch/collector/trend_collect.py --report-only`
+If the script output is missing (e.g. the user invoked this skill by hand), run the
+command for this machine:
+- Windows: `C:/Users/Asus/AppData/Local/hermes/hermes-agent/venv/Scripts/python.exe C:/Users/Asus/Documents/torch-trend-watch/collector/trend_collect.py --report-only`
+- Linux: `~/.hermes/hermes-agent/venv/bin/python ~/torch-trend-watch/collector/trend_collect.py --report-only`
 (add nothing else; `--report-only` uses stored data without Datapinter calls).
 Only run it without `--report-only` if the user explicitly asks for a fresh collection.
 

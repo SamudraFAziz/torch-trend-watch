@@ -51,8 +51,9 @@ How it is built:
    about that instead of the report.
 3. The reply ends with `MEDIA:<pdf path>`, which Hermes sends as a Telegram document.
 
-The PDF is printed by Microsoft Edge (headless), which comes with Windows; nothing to
-install. Build one by hand:
+The PDF is printed by a headless browser: Microsoft Edge on Windows (comes with it),
+Google Chrome or Chromium on Linux (see the Ubuntu setup below; `PDF_BROWSER` overrides
+the path). Build one by hand:
 `& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\weekly_pdf.py`
 
 The first three only contain products inside the price range (`price_min` -
@@ -152,6 +153,62 @@ old machine first.
 9. Install the gateway so it starts automatically: `hermes gateway install`
    (it starts at Windows login, so the PC should log in automatically after a restart).
    Scheduled jobs only fire while the gateway runs.
-10. Optional: copy `data/trends.db` from the old machine to keep the history
-    (acceleration needs 3+ days of snapshots).
+10. Copy `data/trends.db` from the old machine (strongly recommended): it is not in git,
+    and without it the history starts from zero (acceleration needs 3+ days of
+    snapshots, the weekly summary a week).
 11. Test with the no-units test above, then `hermes cron resume trend-watch`.
+
+## Setting up on Ubuntu (e.g. a VM on the office PC)
+
+The code runs on Linux as is: it finds Hermes in `~/.hermes` (or `HERMES_HOME`) and prints
+the PDF with Google Chrome or Chromium. Commands below assume the repo in `~/torch-trend-watch`
+and Hermes in `~/.hermes`; adjust if different (also in `SKILL.md`).
+
+1. Set the time zone, so 08:00 and "Monday" are WIB:
+   `sudo timedatectl set-timezone Asia/Jakarta`
+2. Install the basics, plus fonts so the PDF looks like on Windows
+   (Liberation = Arial-compatible, Noto emoji for the icons):
+   ```
+   sudo apt update
+   sudo apt install -y git fonts-liberation fonts-noto-color-emoji
+   ```
+3. Install Google Chrome from Google's `.deb` (not the snap Chromium: the snap has its
+   own `/tmp` and cannot open the temporary HTML file):
+   ```
+   wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+   sudo apt install -y ./google-chrome-stable_current_amd64.deb
+   ```
+4. Install Hermes Agent with its Linux installer and set the model
+   (Vercel AI Gateway, `openai/gpt-6-luna`).
+5. `git clone https://github.com/SamudraFAziz/torch-trend-watch.git ~/torch-trend-watch`
+6. Link the skill:
+   ```
+   mkdir -p ~/.hermes/skills/research ~/.hermes/scripts
+   ln -s ~/torch-trend-watch/skill/marketplace-trend-watch ~/.hermes/skills/research/marketplace-trend-watch
+   ```
+7. Create the wrapper `~/.hermes/scripts/trend_collect.py`:
+   ```python
+   import os, runpy, sys
+   COLLECTOR = os.path.expanduser("~/torch-trend-watch/collector/trend_collect.py")
+   sys.argv[0] = COLLECTOR
+   runpy.run_path(COLLECTOR, run_name="__main__")
+   ```
+8. Add the Datapinter MCP server and log in: `hermes mcp login datapinter`, then
+   `hermes mcp test datapinter`. The login opens a browser, so it is easiest on
+   Ubuntu Desktop. On a server without a screen, open the printed login link in a
+   browser that can reach the VM's callback port (e.g. through an SSH tunnel).
+9. Copy the Telegram settings into `~/.hermes/.env` (same keys as step 7 above).
+10. Copy `data/trends.db` from the old machine into `~/torch-trend-watch/data/`.
+11. Create the cron job exactly as in step 8 above.
+12. Run the gateway as a service: `hermes gateway install`. If that sets up a systemd
+    user service, also run `sudo loginctl enable-linger $USER` so it keeps running
+    without anyone logged in.
+13. Test: build a PDF without units
+    `~/.hermes/hermes-agent/venv/bin/python ~/torch-trend-watch/collector/weekly_pdf.py`,
+    then the no-units test above (`touch data/REPORT_ONLY_ONCE data/WEEKLY_ONCE` instead of
+    `New-Item`), then `hermes cron resume trend-watch`.
+14. Stop the collector on the old machine (`hermes cron pause trend-watch` there): both
+    share the 100-unit daily Datapinter quota.
+
+For the VM itself: start it automatically when the office PC boots, and keep the PC from
+sleeping or restarting for updates on its own.
