@@ -45,6 +45,7 @@ sys.path.insert(0, str(PROJECT / "collector"))  # weekly_pdf.py
 import trends  # noqa: E402
 
 DATA_DIR = trends.DATA_DIR
+CALL_TIMEOUT = 180  # seconds one Datapinter search may take (normally a few seconds)
 WATCHLIST = DATA_DIR / "watchlist.json"
 DEFAULT_WATCHLIST = {
     "country": "ID",
@@ -169,7 +170,10 @@ async def collect(cfg, show_keys=False):
                         name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
                         st["calls"] += 1
                         try:
-                            res = await s.call_tool(name, args)
+                            # a call that never answers would hang the whole run (seen 9 Dec):
+                            # give up on it after CALL_TIMEOUT and go on with the next search
+                            res = await s.call_tool(name, args,
+                                                    read_timeout_seconds=datetime.timedelta(seconds=CALL_TIMEOUT))
                         except Exception as e:  # error on this call; the connection may also be broken
                             log_call(name, keyword, False)
                             st["log"].append(f"{platform}/{keyword}: ERROR {e or type(e).__name__}")

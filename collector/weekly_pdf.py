@@ -9,7 +9,10 @@ the optional narrative file (JSON text; .txt so Hermes does not treat it as code
      "insights":      [{"label": "PELUANG", "title": "...", "text": "..."}, ...],
      "tindak_lanjut": [{"label": "PRODUK",  "title": "...", "text": "..."}, ...]}
 
-Without it the PDF still has all data plus a short automatic summary.
+After the JSON, the file may have a line "=== CHAT ===" followed by the Telegram report
+exactly as sent; it opens the PDF as product cards in the same order as the chat.
+
+Without the file the PDF still has all data plus a short automatic summary (no chat part).
 The HTML is printed to PDF with a headless Chromium-family browser: Microsoft Edge on Windows
 (ships with it), Chromium or Google Chrome on Linux (or set PDF_BROWSER to its path).
 """
@@ -18,6 +21,7 @@ import html
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -132,7 +136,158 @@ td a { color: #175f5b; text-decoration: none; }
 .insight .t { font-weight: bold; font-size: 10.5pt; margin-bottom: 1mm; }
 .insight .x { font-size: 8.5pt; color: #444; line-height: 1.45; }
 .keep { break-inside: avoid; }
+.chat-title { color: #175f5b; font-size: 17pt; font-weight: bold; margin: 8mm 0 1mm; }
+.chat-sub { font-size: 8pt; color: #777; margin-bottom: 4mm; }
+.warn { background: #fdf0ee; border-left: 1.6mm solid #b23b3b; padding: 3mm 5mm; margin: 3mm 0; font-size: 9.5pt; }
+.sec { font-size: 11.5pt; font-weight: bold; color: #175f5b; margin: 7mm 0 3mm; padding-bottom: 1.5mm;
+       border-bottom: .7mm solid #a9c23f; break-after: avoid; }
+.sum { background: #eef8f1; border-left: 1.6mm solid #175f5b; padding: 3.5mm 6mm; }
+.sum .sec { border: 0; margin: 0 0 2mm; padding: 0; }
+.bul { margin: 0; padding-left: 5mm; font-size: 9.5pt; line-height: 1.5; }
+.bul li { margin-bottom: 1.5mm; break-inside: avoid; }
+.bul .sub { color: #555; font-size: 8.5pt; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3.5mm; }
+.prod { border: .3mm solid #e0e3e5; border-top: 1.2mm solid #175f5b; border-radius: 1.5mm; padding: 3mm 3.5mm;
+        break-inside: avoid; background: #fff; font-size: 8.6pt; line-height: 1.45; }
+.prod .nm { font-weight: bold; font-size: 10pt; margin-bottom: .5mm; }
+.prod .nm span { display: inline-block; background: #175f5b; color: #fff; border-radius: 1mm; font-size: 8pt;
+                 padding: 0 1.4mm; margin-right: 1.5mm; }
+.prod .meta { color: #666; margin-bottom: 1mm; }
+.prod .torch { background: #f3f7e4; border-radius: 1mm; padding: .6mm 1.5mm; margin: .6mm 0; }
+.prod a, .bul a { color: #175f5b; text-decoration: none; word-break: break-all; font-size: 7.8pt; }
+.paren { color: #888; font-style: italic; font-size: 9pt; }
+.chat-foot { color: #888; font-size: 8pt; margin-top: 5mm; }
+.break { break-before: page; }
 """
+
+CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
+URL = re.compile(r"https?://\S+")
+
+
+def read_narrative(path):
+    """The narrative file: a JSON object, optionally followed by a line "=== CHAT ===" and the
+    Telegram report text as sent (plain text is easier for the agent than a JSON string)."""
+    text = pathlib.Path(path).read_text(encoding="utf-8-sig").strip()
+    # The agent's write tool sometimes writes line breaks as a literal "\n" (one long line),
+    # so find the JSON object by parsing, not by lines, and unescape the chat text if needed.
+    nar, end = json.JSONDecoder().raw_decode(text) if text.startswith("{") else ({}, 0)
+    rest = text[end:]
+    m = CHAT_MARK.search(rest)
+    if m:
+        chat = rest[m.end():]
+        if "\n" not in chat.strip() and "\\n" in chat:
+            chat = chat.replace("\\r", "").replace("\\n", "\n")
+        if chat.strip():
+            nar["chat"] = chat
+    return nar
+
+
+def link(line):
+    """Escape a line and make its URLs clickable (shown shortened)."""
+    out, pos = [], 0
+    for m in URL.finditer(line):
+        url = m.group(0)
+        out.append(e(line[pos:m.start()]))
+        shown = potong(re.sub(r"^https?://(www\.)?", "", url), 70)
+        out.append(f'<a href="{e(url)}">{e(shown)}</a>')
+        pos = m.end()
+    out.append(e(line[pos:]))
+    return "".join(out)
+
+
+def label(line):
+    """Bold a short "Torch:" / "Kategori naik:" label at the start of a bullet."""
+    m = re.match(r"^([^:·→]{1,25}):\s", line)
+    return f"<b>{e(m.group(1))}:</b> {link(line[m.end():])}" if m else link(line)
+
+
+def chat_blocks(text):
+    """Split the Telegram report into blocks: title, warning, heading, item, bullet, note, footer."""
+    blocks = []
+    for raw in text.replace("\r", "").split("\n"):
+        line = raw.rstrip()
+        s = line.strip()
+        if not s or s.startswith(("MEDIA:", "📎", "```")) or s.startswith("Shell cwd"):
+            continue
+        indented = line[:1] in (" ", "\t")
+        if s in ("—", "-", "--", "---"):
+            blocks.append(["footer", []])
+        elif blocks and blocks[-1][0] == "footer":
+            blocks[-1][1].append(s)
+        elif s.startswith("📊") and not any(b[0] == "title" for b in blocks):
+            blocks.append(["title", [s]])
+        elif s.startswith("⚠️"):
+            blocks.append(["warn", [s]])
+        elif re.match(r"^\d+\.\s", s) and not indented:
+            blocks.append(["item", [s]])
+        elif s.startswith("•"):
+            blocks.append(["bullet", [s.lstrip("• ").strip()]])
+        elif s.startswith("(") and not indented:
+            blocks.append(["note", [s]])
+        elif indented and blocks and blocks[-1][0] in ("item", "bullet"):
+            blocks[-1][1].append(s)
+        elif re.search(r"\d+ produk ·|unit Datapinter", s):
+            blocks.append(["footer", [s]])
+        else:
+            blocks.append(["heading", [s]])
+    return blocks
+
+
+def item_html(lines):
+    m = re.match(r"^(\d+)\.\s*(.*)", lines[0])
+    head = f'<div class="nm"><span>{m.group(1)}</span>{e(m.group(2))}</div>'
+    rows = []
+    for n, s in enumerate(lines[1:]):
+        if n == 0 and not re.match(r"^[^\w\s]", s):
+            rows.append(f'<div class="meta">{e(s)}</div>')  # "Shopee · Rp92.500"
+        elif s.startswith("🎯"):
+            rows.append(f'<div class="torch">{link(s)}</div>')
+        else:
+            rows.append(f"<div>{link(s)}</div>")
+    return f'<div class="prod">{head}{"".join(rows)}</div>'
+
+
+def chat_html(text):
+    """The Telegram report rendered in the PDF's style; '' when there is no text."""
+    blocks = chat_blocks(text or "")
+    if not blocks:
+        return ""
+    out, items, bullets, in_summary = [], [], [], False
+
+    def flush():
+        nonlocal items, bullets
+        if items:
+            out.append(f'<div class="grid">{"".join(items)}</div>')
+        if bullets:
+            lis = "".join(f"<li>{label(b[0])}" + "".join(f'<div class="sub">{link(x)}</div>' for x in b[1:]) + "</li>"
+                          for b in bullets)
+            out.append(f'<ul class="bul">{lis}</ul>')
+        if in_summary:
+            out.append("</div>")
+        items, bullets = [], []
+
+    for kind, lines in blocks:
+        if kind in ("item", "bullet"):
+            (items if kind == "item" else bullets).append(item_html(lines) if kind == "item" else lines)
+            continue
+        flush()
+        in_summary = False
+        if kind == "title":
+            out.append(f'<div class="chat-title">{e(lines[0])}</div>'
+                       f'<div class="chat-sub">Laporan harian yang dikirim ke Telegram, dalam bentuk lengkap</div>')
+        elif kind == "warn":
+            out.append(f'<div class="warn">{e(lines[0])}</div>')
+        elif kind == "heading" and lines[0].startswith("🔑"):
+            out.append(f'<div class="sum"><div class="sec">{e(lines[0])}</div>')
+            in_summary = True
+        elif kind == "heading":
+            out.append(f'<div class="sec">{e(lines[0])}</div>')
+        elif kind == "note":
+            out.append(f'<p class="paren">{e(lines[0])}</p>')
+        elif kind == "footer" and lines:
+            out.append(f'<div class="chat-foot">{e(" · ".join(lines))}</div>')
+    flush()
+    return "\n".join(out)
 
 
 def auto_ringkasan(w):
@@ -228,6 +383,7 @@ def build_html(w, nar):
     insights = nar.get("insights") or auto_insights(w)
     tindak = nar.get("tindak_lanjut") or []
     tindak_block = f"<div class='keep'><h2>Catatan dan Fokus Tindak Lanjut</h2>\n{cards_html(tindak)}</div>" if tindak else ""
+    chat = chat_html(nar.get("chat"))
 
     return f"""<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Tren Marketplace</title>
 <style>{CSS}</style></head><body>
@@ -236,8 +392,8 @@ def build_html(w, nar):
 <div class="sub">Shopee · TikTok Shop · Lazada (Indonesia) · {e(periode)} · Data per {tanggal(w['today'])} ·
 dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
 <div class="page">
-
-<h2>Ringkasan Eksekutif</h2>
+{chat}
+<h2{' class="break"' if chat else ''}>Ringkasan Eksekutif</h2>
 {cards}
 <div class="callout"><b>Ringkasan</b><p>{e(nar.get('ringkasan') or auto_ringkasan(w))}</p></div>
 
@@ -292,7 +448,7 @@ def build(narrative=None):
     w = trends.weekly_data(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
     if "error" in w:
         raise SystemExit(f"no weekly PDF: {w['error']}")
-    nar = json.loads(pathlib.Path(narrative).read_text(encoding="utf-8")) if narrative else {}
+    nar = read_narrative(narrative) if narrative else {}
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"Laporan_Tren_Marketplace_{w['today']}.pdf"
     return to_pdf(build_html(w, nar), out)

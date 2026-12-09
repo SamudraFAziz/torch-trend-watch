@@ -138,6 +138,9 @@ Rules:
      The categories section also gives each category's median price and the middle
      half of prices (in range): use it for HARGA insights (how Torch's Rp100k-500k
      prices compare).
+     After the JSON, in the same file, add a line `=== CHAT ===` and then your full
+     Telegram report exactly as you will send it (title to footer, same text). Write the
+     report first, then the file, then reply with that same report. The PDF opens with it.
   2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It prints the PDF path.
   3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
      code block) so Telegram attaches the PDF. If step 1 or 2 fails, still attach the

@@ -44,7 +44,8 @@ findings and next steps.
 How it is built:
 1. The collector builds a data-only PDF (`collector/weekly_pdf.py`), so a PDF exists
    even if the agent's step fails.
-2. The agent writes its analysis to `data/reports/narasi-<date>.txt` (JSON text) and
+2. The agent writes its analysis to `data/reports/narasi-<date>.txt` (JSON text, then a
+   line `=== CHAT ===` and the Telegram report as sent, which opens the PDF as cards) and
    reruns `weekly_pdf.py` with it. The file is `.txt` on purpose: Hermes'
    verify-on-stop guard asks the agent to test any code-like file it writes (`.json`
    counts), and scheduled runs block test scripts, which made the agent send a note
