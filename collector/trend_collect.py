@@ -34,11 +34,17 @@ else:
     HERMES = pathlib.Path.home() / ".hermes"
 # Hermes cron runs this with the base Python + PYTHONPATH, which skips the venv's
 # .pth files; pywin32 (needed by the mcp package on Windows) relies on them.
-VENV = HERMES / "hermes-agent" / "venv"
+# Hermes's code: normally <home>/hermes-agent; a root install on Linux puts it in
+# /usr/local/lib/hermes-agent (HERMES_INSTALL_DIR overrides).
+AGENT = next((p for p in [pathlib.Path(os.environ.get("HERMES_INSTALL_DIR") or HERMES / "hermes-agent"),
+                          HERMES / "hermes-agent", pathlib.Path(sys.prefix).parent,
+                          pathlib.Path("/usr/local/lib/hermes-agent")]
+              if (p / "hermes_cli").is_dir()), HERMES / "hermes-agent")
+VENV = AGENT / "venv"
 for packages in [VENV / "Lib" / "site-packages", *sorted(VENV.glob("lib/python3*/site-packages"))]:
     if packages.is_dir():
         site.addsitedir(str(packages))
-sys.path.insert(0, str(HERMES / "hermes-agent"))
+sys.path.insert(0, str(AGENT))
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))
 sys.path.insert(0, str(PROJECT / "collector"))  # weekly_pdf.py
