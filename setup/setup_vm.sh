@@ -25,16 +25,20 @@ TARGET="$(grep -ao '/[^" ]*/bin/hermes' "$REAL" 2>/dev/null | head -1 || true)"
 LAUNCHER="${TARGET:-$REAL}"
 AGENT="$(grep -ao '/[^"'"'"' ]*/hermes-agent' "$LAUNCHER" 2>/dev/null | head -1 || true)"
 [ -d "$AGENT" ] || AGENT="$H/hermes-agent"
-# Same loading as the collector: code folder on sys.path, plus the installs venv that has
-# the packages (its .pth file also makes Hermes's own code importable). mcp is checked
-# separately: Hermes may install it only once an MCP server is configured.
-LOAD_TEST="import glob, os, site, sys
+# Same loading as the collector: code folder on sys.path, plus the installs venv with the
+# packages (its .pth file also makes Hermes's own code importable). Newer Hermes ships
+# ruamel.yaml instead of PyYAML. mcp/httpx are checked separately below.
+export HERMES_PRELUDE="import glob, os, site, sys
 sys.path.insert(0, '$AGENT')
-envs = [p for p in glob.glob('$H/installs/*/environments/*/venv/lib/python3*/site-packages')
-        if os.path.isdir(os.path.join(p, 'yaml'))]
+envs = glob.glob('$H/installs/*/environments/*/venv/lib/python3*/site-packages')
 envs.sort(key=lambda p: (os.path.isdir(os.path.join(p, 'mcp')), os.path.getmtime(p)))
-if envs: site.addsitedir(envs[-1])
-import hermes_cli, yaml, httpx"
+if envs: site.addsitedir(envs[-1])"
+LOAD_TEST="$HERMES_PRELUDE
+import hermes_cli
+try:
+    import yaml
+except ImportError:
+    import ruamel.yaml"
 PY=""
 for c in $(ls -td "$H"/installs/*/environments/*/venv/bin/python 2>/dev/null | head -1) \
          $(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1) \
@@ -47,17 +51,19 @@ done
 if [ -z "$PY" ]; then
   FIRST="$(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1)"
   echo "Cannot load Hermes's packages. Error with ${FIRST:-python3}:"
-  "${FIRST:-python3}" -c "$LOAD_TEST" 2>&1 | tail -4
+  "${FIRST:-python3}" -c "$LOAD_TEST" 2>&1 | tail -4 || true
   echo "Where the packages are (send a screenshot of all of this):"
-  ls -d "$H"/installs/*/environments/*/venv/lib/python3*/site-packages 2>&1
-  find "$H" -type d -name yaml -path '*site-packages*' 2>/dev/null | head -5
+  ls -d "$H"/installs/*/environments/*/venv/lib/python3*/site-packages 2>&1 || true
+  find "$H" -name 'yaml*' -path '*site-packages*' -maxdepth 12 2>/dev/null | head -5 || true
   exit 1
 fi
 echo "Hermes: $HERMES_BIN | Python: $PY | settings: $H"
-if ! "$PY" -c "$LOAD_TEST
-import mcp" 2>/dev/null; then
-  echo "NOTE: Hermes's 'mcp' package is not installed yet; the Datapinter login below should add it."
-fi
+for m in httpx mcp; do
+  if ! "$PY" -c "$HERMES_PRELUDE
+import $m" 2>/dev/null; then
+    echo "NOTE: Hermes has no '$m' package yet (needed to collect from Datapinter); see the end."
+  fi
+done
 [ "$(id -u)" -ne 0 ] || echo "WARNING: running as root; run this script as your normal user (no sudo)"
 
 echo "== 1/6 Code"
@@ -91,8 +97,19 @@ EOF
 
 echo "== 4/6 Hermes settings (model, Datapinter, Telegram)"
 "$PY" - "$HERE/hermes-secrets.env" "$H" <<'EOF'
-import pathlib, shutil, sys, time
-import yaml
+import os
+exec(os.environ["HERMES_PRELUDE"])  # Hermes's packages (PyYAML or ruamel.yaml)
+import io, pathlib, shutil, sys, time
+try:
+    import yaml
+    def load(text): return yaml.safe_load(text)
+    def dump(data): return yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+except ImportError:
+    from ruamel.yaml import YAML
+    _y = YAML()  # round-trip: keeps Hermes's comments and key order
+    def load(text): return _y.load(text)
+    def dump(data):
+        out = io.StringIO(); _y.dump(data, out); return out.getvalue()
 
 src, home = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 new = {}
@@ -110,7 +127,7 @@ env.chmod(0o600)
 cfg_file = home / "config.yaml"
 if cfg_file.exists():
     shutil.copy(cfg_file, cfg_file.with_name(f"config.yaml.bak-{time.strftime('%Y%m%d-%H%M')}"))
-cfg = (yaml.safe_load(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else None) or {}
+cfg = (load(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else None) or {}
 key = new["AI_GATEWAY_API_KEY"].strip('"')
 base = "https://ai-gateway.vercel.sh/v1"
 model = "openai/gpt-6-luna"
@@ -122,7 +139,7 @@ providers.append({"name": "Ai-gateway.vercel.sh", "base_url": base, "api_key": k
                   "models": {model: {"context_length": 256000}}})
 cfg["custom_providers"] = providers
 cfg.setdefault("mcp_servers", {})["datapinter"] = {"url": "https://api.datapinter.com/mcp", "auth": "oauth"}
-cfg_file.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
+cfg_file.write_text(dump(cfg), encoding="utf-8")
 print("   model:", model, "| Datapinter server added | Telegram keys:",
       ", ".join(k for k in new if k.startswith("TELEGRAM")))
 EOF
@@ -146,6 +163,8 @@ echo "Done. Keep the gateway alive without a login (asks your password once):"
 echo "   sudo loginctl enable-linger \$USER"
 echo "Next: log in to Datapinter in the VM's OWN terminal window (it opens Firefox):"
 echo "   hermes mcp login datapinter"
+echo "   then: hermes mcp test datapinter"
+echo "If a NOTE about httpx/mcp appeared above, run this script again after that login."
 echo "Then stop the laptop's gateway before restarting this one: hermes gateway restart"
 exit
 }

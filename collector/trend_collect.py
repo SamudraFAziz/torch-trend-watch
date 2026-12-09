@@ -46,10 +46,9 @@ for venv in (AGENT / "venv", AGENT / ".hermes", AGENT / ".venv", AGENT):
         if packages.is_dir():
             site.addsitedir(str(packages))
 # Newer Linux installer: Hermes runs its own Python (<home>/tools/python-*) and keeps the
-# packages in <home>/installs/<id>/environments/<id>/venv. There can be several; use the
-# one that really has the packages (mcp preferred, then yaml), newest first.
-ENVS = sorted((p for p in HERMES.glob("installs/*/environments/*/venv/lib/python3*/site-packages")
-               if (p / "yaml").is_dir()),
+# packages in <home>/installs/<id>/environments/<id>/venv. If there are several, prefer
+# the one with mcp, then the newest.
+ENVS = sorted(HERMES.glob("installs/*/environments/*/venv/lib/python3*/site-packages"),
               key=lambda p: ((p / "mcp").is_dir(), p.stat().st_mtime))
 if ENVS:
     site.addsitedir(str(ENVS[-1]))
@@ -152,15 +151,25 @@ def to_row(item, platform, country, keyword):
     }
 
 
+def load_yaml(path):
+    """Hermes's config. Older Hermes ships PyYAML, newer (Linux) ships ruamel.yaml only."""
+    text = path.read_text(encoding="utf-8")
+    try:
+        import yaml
+        return yaml.safe_load(text)
+    except ImportError:
+        from ruamel.yaml import YAML
+        return YAML(typ="safe").load(text)
+
+
 async def collect(cfg, show_keys=False):
     import httpx
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
     from tools.mcp_oauth import suppress_interactive_oauth
     from tools.mcp_oauth_manager import get_manager
-    import yaml
 
-    url = yaml.safe_load((HERMES / "config.yaml").read_text(encoding="utf-8"))["mcp_servers"]["datapinter"]["url"]
+    url = load_yaml(HERMES / "config.yaml")["mcp_servers"]["datapinter"]["url"]
     with suppress_interactive_oauth():
         auth = get_manager().get_or_build_provider("datapinter", url, None)
 
