@@ -16,17 +16,27 @@ done
 
 HERMES_BIN="$(command -v hermes || true)"
 [ -n "$HERMES_BIN" ] || { echo "'hermes' command not found: close the terminal, open a new one, retry"; exit 1; }
-# Hermes's Python sits in a different place per install (venv, .hermes, the agent folder
-# itself, /usr/local/lib for root installs). Try every python found there and keep the
-# first one that can actually load Hermes and its packages.
+# Hermes's Python sits in a different place per install: a venv next to the code, or
+# (Ubuntu 26.04 installer) its own Python in ~/.hermes/tools/python-*/, named in the
+# launcher's "exec" line. Hermes cron runs scripts with that Python plus the code folder
+# on sys.path, so test each candidate the same way and keep the first that loads Hermes.
 REAL="$(readlink -f "$HERMES_BIN")"
 TARGET="$(grep -ao '/[^" ]*/bin/hermes' "$REAL" 2>/dev/null | head -1 || true)"
+LAUNCHER="${TARGET:-$REAL}"
+AGENT="$(grep -ao '/[^"'"'"' ]*/hermes-agent' "$LAUNCHER" 2>/dev/null | head -1 || true)"
+[ -d "$AGENT" ] || AGENT="$H/hermes-agent"
 PY=""
-for c in "$(dirname "$REAL")/python" "${TARGET:+$(dirname "$(readlink -f "$TARGET")")/python}"          $(find "$H/hermes-agent" /usr/local/lib/hermes-agent ${HERMES_INSTALL_DIR:-} -maxdepth 4              -path '*/bin/python*' \( -type f -o -type l \) 2>/dev/null | sort); do
+for c in $(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1) \
+         "$(dirname "$REAL")/python" \
+         $(find "$AGENT" "$H/tools" /usr/local/lib/hermes-agent ${HERMES_INSTALL_DIR:-} -maxdepth 4 \
+             -path '*/bin/python*' \( -type f -o -type l \) 2>/dev/null | sort); do
   [ -n "$c" ] && [ -x "$c" ] || continue
-  if "$c" -c "import hermes_cli, yaml, mcp, httpx" 2>/dev/null; then PY="$c"; break; fi
+  if "$c" -c "import sys; sys.path.insert(0, '$AGENT'); import hermes_cli, yaml, mcp, httpx" 2>/dev/null; then
+    PY="$c"; break
+  fi
 done
-[ -n "$PY" ] || { echo "Cannot find Hermes's Python. Send a screenshot of:"; echo "  head -5 $REAL; ls ${TARGET%/hermes}"; exit 1; }
+[ -n "$PY" ] || { echo "Cannot find Hermes's Python. Send a screenshot of:";
+                  echo "  $(grep -ao '/[^\" ]*/bin/python3*[0-9.]*' "$LAUNCHER" | head -1) -c 'import sys; sys.path.insert(0, \"$AGENT\"); import hermes_cli, yaml, mcp, httpx'"; exit 1; }
 echo "Hermes: $HERMES_BIN | Python: $PY | settings: $H"
 [ "$(id -u)" -ne 0 ] || echo "WARNING: running as root; run this script as your normal user (no sudo)"
 
