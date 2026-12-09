@@ -46,9 +46,11 @@ for venv in (AGENT / "venv", AGENT / ".hermes", AGENT / ".venv", AGENT):
         if packages.is_dir():
             site.addsitedir(str(packages))
 # Newer Linux installer: Hermes runs its own Python (<home>/tools/python-*) and keeps the
-# packages in <home>/installs/<id>/environments/<id>/venv; use the newest one.
-ENVS = sorted(HERMES.glob("installs/*/environments/*/venv/lib/python3*/site-packages"),
-              key=lambda p: p.stat().st_mtime)
+# packages in <home>/installs/<id>/environments/<id>/venv. There can be several; use the
+# one that really has the packages (mcp preferred, then yaml), newest first.
+ENVS = sorted((p for p in HERMES.glob("installs/*/environments/*/venv/lib/python3*/site-packages")
+               if (p / "yaml").is_dir()),
+              key=lambda p: ((p / "mcp").is_dir(), p.stat().st_mtime))
 if ENVS:
     site.addsitedir(str(ENVS[-1]))
 sys.path.insert(0, str(AGENT))

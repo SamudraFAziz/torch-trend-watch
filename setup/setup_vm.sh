@@ -25,13 +25,16 @@ TARGET="$(grep -ao '/[^" ]*/bin/hermes' "$REAL" 2>/dev/null | head -1 || true)"
 LAUNCHER="${TARGET:-$REAL}"
 AGENT="$(grep -ao '/[^"'"'"' ]*/hermes-agent' "$LAUNCHER" 2>/dev/null | head -1 || true)"
 [ -d "$AGENT" ] || AGENT="$H/hermes-agent"
-# Same loading as the collector: code folder on sys.path, plus the newest installs venv
-# (its packages, and the .pth file that makes Hermes's own code importable).
+# Same loading as the collector: code folder on sys.path, plus the installs venv that has
+# the packages (its .pth file also makes Hermes's own code importable). mcp is checked
+# separately: Hermes may install it only once an MCP server is configured.
 LOAD_TEST="import glob, os, site, sys
 sys.path.insert(0, '$AGENT')
-envs = sorted(glob.glob('$H/installs/*/environments/*/venv/lib/python3*/site-packages'), key=os.path.getmtime)
+envs = [p for p in glob.glob('$H/installs/*/environments/*/venv/lib/python3*/site-packages')
+        if os.path.isdir(os.path.join(p, 'yaml'))]
+envs.sort(key=lambda p: (os.path.isdir(os.path.join(p, 'mcp')), os.path.getmtime(p)))
 if envs: site.addsitedir(envs[-1])
-import hermes_cli, yaml, mcp, httpx"
+import hermes_cli, yaml, httpx"
 PY=""
 for c in $(ls -td "$H"/installs/*/environments/*/venv/bin/python 2>/dev/null | head -1) \
          $(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1) \
@@ -45,10 +48,16 @@ if [ -z "$PY" ]; then
   FIRST="$(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1)"
   echo "Cannot load Hermes's packages. Error with ${FIRST:-python3}:"
   "${FIRST:-python3}" -c "$LOAD_TEST" 2>&1 | tail -4
-  echo "Send a screenshot of this, plus: ls -d $H/installs/*/environments/*/venv/*"
+  echo "Where the packages are (send a screenshot of all of this):"
+  ls -d "$H"/installs/*/environments/*/venv/lib/python3*/site-packages 2>&1
+  find "$H" -type d -name yaml -path '*site-packages*' 2>/dev/null | head -5
   exit 1
 fi
 echo "Hermes: $HERMES_BIN | Python: $PY | settings: $H"
+if ! "$PY" -c "$LOAD_TEST
+import mcp" 2>/dev/null; then
+  echo "NOTE: Hermes's 'mcp' package is not installed yet; the Datapinter login below should add it."
+fi
 [ "$(id -u)" -ne 0 ] || echo "WARNING: running as root; run this script as your normal user (no sudo)"
 
 echo "== 1/6 Code"
