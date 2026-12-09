@@ -161,6 +161,10 @@ old machine first.
 
 ## Setting up on Ubuntu (e.g. a VM on the office PC)
 
+Shortcut: after steps 1-5 below, put `trends.db` and `hermes-secrets.env` (the Telegram and
+model keys from the old machine's Hermes `.env`; never commit it) in `~/torch-vm-transfer`
+and run `bash ~/torch-trend-watch/setup/setup_vm.sh`. It does steps 6-11 and checks the PDF.
+
 The code runs on Linux as is: it finds Hermes in `~/.hermes` (or `HERMES_HOME`) and prints
 the PDF with Google Chrome or Chromium. Commands below assume the repo in `~/torch-trend-watch`
 and Hermes in `~/.hermes`; adjust if different (also in `SKILL.md`).

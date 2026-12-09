@@ -40,8 +40,8 @@ AGENT = next((p for p in [pathlib.Path(os.environ.get("HERMES_INSTALL_DIR") or H
                           HERMES / "hermes-agent", pathlib.Path(sys.prefix).parent,
                           pathlib.Path("/usr/local/lib/hermes-agent")]
               if (p / "hermes_cli").is_dir()), HERMES / "hermes-agent")
-# Its virtualenv: "venv" (Windows, older Linux installs) or ".hermes" (Ubuntu 26.04 install).
-for venv in (AGENT / "venv", AGENT / ".hermes", AGENT / ".venv"):
+# Its virtualenv: "venv" (Windows, older Linux installs), ".hermes", ".venv", or the folder itself.
+for venv in (AGENT / "venv", AGENT / ".hermes", AGENT / ".venv", AGENT):
     for packages in [venv / "Lib" / "site-packages", *sorted(venv.glob("lib/python3*/site-packages"))]:
         if packages.is_dir():
             site.addsitedir(str(packages))
