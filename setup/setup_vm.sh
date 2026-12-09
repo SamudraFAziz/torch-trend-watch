@@ -25,6 +25,13 @@ TARGET="$(grep -ao '/[^" ]*/bin/hermes' "$REAL" 2>/dev/null | head -1 || true)"
 LAUNCHER="${TARGET:-$REAL}"
 AGENT="$(grep -ao '/[^"'"'"' ]*/hermes-agent' "$LAUNCHER" 2>/dev/null | head -1 || true)"
 [ -d "$AGENT" ] || AGENT="$H/hermes-agent"
+# Same loading as the collector: code folder on sys.path, plus the newest installs venv
+# (its packages, and the .pth file that makes Hermes's own code importable).
+LOAD_TEST="import glob, os, site, sys
+sys.path.insert(0, '$AGENT')
+envs = sorted(glob.glob('$H/installs/*/environments/*/venv/lib/python3*/site-packages'), key=os.path.getmtime)
+if envs: site.addsitedir(envs[-1])
+import hermes_cli, yaml, mcp, httpx"
 PY=""
 for c in $(ls -td "$H"/installs/*/environments/*/venv/bin/python 2>/dev/null | head -1) \
          $(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1) \
@@ -32,12 +39,15 @@ for c in $(ls -td "$H"/installs/*/environments/*/venv/bin/python 2>/dev/null | h
          $(find "$AGENT" "$H/tools" /usr/local/lib/hermes-agent ${HERMES_INSTALL_DIR:-} -maxdepth 4 \
              -path '*/bin/python*' \( -type f -o -type l \) 2>/dev/null | sort); do
   [ -n "$c" ] && [ -x "$c" ] || continue
-  if "$c" -c "import sys; sys.path.insert(0, '$AGENT'); import hermes_cli, yaml, mcp, httpx" 2>/dev/null; then
-    PY="$c"; break
-  fi
+  if "$c" -c "$LOAD_TEST" 2>/dev/null; then PY="$c"; break; fi
 done
-[ -n "$PY" ] || { echo "Cannot find Hermes's Python. Send a screenshot of:";
-                  echo "  $(grep -ao '/[^\" ]*/bin/python3*[0-9.]*' "$LAUNCHER" | head -1) -c 'import sys; sys.path.insert(0, \"$AGENT\"); import hermes_cli, yaml, mcp, httpx'"; exit 1; }
+if [ -z "$PY" ]; then
+  FIRST="$(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1)"
+  echo "Cannot load Hermes's packages. Error with ${FIRST:-python3}:"
+  "${FIRST:-python3}" -c "$LOAD_TEST" 2>&1 | tail -4
+  echo "Send a screenshot of this, plus: ls -d $H/installs/*/environments/*/venv/*"
+  exit 1
+fi
 echo "Hermes: $HERMES_BIN | Python: $PY | settings: $H"
 [ "$(id -u)" -ne 0 ] || echo "WARNING: running as root; run this script as your normal user (no sudo)"
 
