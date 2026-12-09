@@ -17,16 +17,17 @@ done
 HERMES_BIN="$(command -v hermes || true)"
 [ -n "$HERMES_BIN" ] || { echo "'hermes' command not found: close the terminal, open a new one, retry"; exit 1; }
 # Hermes's Python sits in a different place per install: a venv next to the code, or
-# (Ubuntu 26.04 installer) its own Python in ~/.hermes/tools/python-*/, named in the
-# launcher's "exec" line. Hermes cron runs scripts with that Python plus the code folder
-# on sys.path, so test each candidate the same way and keep the first that loads Hermes.
+# (Ubuntu 26.04 installer) its own Python in ~/.hermes/tools/python-*/ with the packages in
+# a venv under ~/.hermes/installs/<id>/environments/<id>/venv. Test each candidate with the
+# code folder on sys.path and keep the first that loads Hermes and its packages.
 REAL="$(readlink -f "$HERMES_BIN")"
 TARGET="$(grep -ao '/[^" ]*/bin/hermes' "$REAL" 2>/dev/null | head -1 || true)"
 LAUNCHER="${TARGET:-$REAL}"
 AGENT="$(grep -ao '/[^"'"'"' ]*/hermes-agent' "$LAUNCHER" 2>/dev/null | head -1 || true)"
 [ -d "$AGENT" ] || AGENT="$H/hermes-agent"
 PY=""
-for c in $(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1) \
+for c in $(ls -td "$H"/installs/*/environments/*/venv/bin/python 2>/dev/null | head -1) \
+         $(grep -ao '/[^" ]*/bin/python3*[0-9.]*' "$LAUNCHER" 2>/dev/null | head -1) \
          "$(dirname "$REAL")/python" \
          $(find "$AGENT" "$H/tools" /usr/local/lib/hermes-agent ${HERMES_INSTALL_DIR:-} -maxdepth 4 \
              -path '*/bin/python*' \( -type f -o -type l \) 2>/dev/null | sort); do

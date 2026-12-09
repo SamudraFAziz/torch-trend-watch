@@ -45,6 +45,12 @@ for venv in (AGENT / "venv", AGENT / ".hermes", AGENT / ".venv", AGENT):
     for packages in [venv / "Lib" / "site-packages", *sorted(venv.glob("lib/python3*/site-packages"))]:
         if packages.is_dir():
             site.addsitedir(str(packages))
+# Newer Linux installer: Hermes runs its own Python (<home>/tools/python-*) and keeps the
+# packages in <home>/installs/<id>/environments/<id>/venv; use the newest one.
+ENVS = sorted(HERMES.glob("installs/*/environments/*/venv/lib/python3*/site-packages"),
+              key=lambda p: p.stat().st_mtime)
+if ENVS:
+    site.addsitedir(str(ENVS[-1]))
 sys.path.insert(0, str(AGENT))
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))
