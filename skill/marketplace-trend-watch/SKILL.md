@@ -150,6 +150,15 @@ Rules:
   command in the terminal. Do NOT check or verify anything else (no python -c, no
   heredoc scripts, no execute_code): scheduled runs block such commands. The
   rebuild command already validates the JSON; if it prints a PDF path, it worked.
+- DAILY PDF (only when the script prints "# DAILY PDF report file to write: <path>",
+  i.e. on days without the weekly PDF): attach today's report as a PDF too.
+  1. Write your report first. Then write_file that path with your full Telegram report
+     exactly as you will send it (title to footer, same text, plain text, no JSON).
+  2. Run the "# DAILY PDF build command" exactly as printed. It prints the PDF path.
+  3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
+     code block) so Telegram attaches the PDF. If step 1 or 2 fails, attach nothing.
+  Mention it in one line before the footer: "📎 Laporan hari ini (PDF) terlampir."
+  Use exactly two tool calls, as for the weekly PDF, and verify nothing else.
 - Your final reply is ALWAYS the Telegram report in the format above, never a note
   about tools, commands or verification. If a tool failed, still send the report and
   add one short line about it in the footer.

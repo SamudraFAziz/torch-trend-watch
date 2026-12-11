@@ -1,6 +1,7 @@
 """Weekly trend report as a PDF in the Torch report style (teal header, KPI cards, tables).
 
     python weekly_pdf.py [narasi.txt]
+    python weekly_pdf.py --daily <harian.txt> <YYYY-MM-DD>   (one day's Telegram report as a PDF)
 
 Prints the PDF path. The data (tables, chart, KPI cards) comes from trends.weekly_data();
 the optional narrative file (JSON text; .txt so Hermes does not treat it as code to verify) adds the agent's text:
@@ -26,6 +27,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))
@@ -430,14 +432,24 @@ def to_pdf(html_text, out):
     browser = find_browser()
     if not browser:
         raise SystemExit("No Edge/Chromium/Chrome found; cannot print the PDF (set PDF_BROWSER)")
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:  # Edge may still hold its profile
         src = pathlib.Path(tmp) / "report.html"
         src.write_text(html_text, encoding="utf-8")
         args = [str(browser), "--headless", "--disable-gpu", "--no-pdf-header-footer",
                 f"--user-data-dir={pathlib.Path(tmp) / 'profile'}", f"--print-to-pdf={out}"]
         if os.name != "nt":
             args.append("--no-sandbox")  # Chromium refuses to start as root without it
+        out.unlink(missing_ok=True)  # an old PDF of the same name must not count as success
         subprocess.run(args + [src.as_uri()], check=True, timeout=120, capture_output=True)
+        # Newer Edge (seen with 158) returns at once and prints in the background:
+        # wait (inside the temp dir, so the page still exists) until the file stops growing
+        size, deadline = -1, time.time() + 60
+        while time.time() < deadline:
+            now = out.stat().st_size if out.is_file() else -1
+            if now > 0 and now == size:
+                break
+            size = now
+            time.sleep(1)
     if not out.is_file():
         raise SystemExit(f"{browser.name} did not write the PDF")
     return out
@@ -454,7 +466,42 @@ def build(narrative=None):
     return to_pdf(build_html(w, nar), out)
 
 
+def read_chat(path):
+    """The daily report file: the Telegram report text, optionally after a "=== CHAT ===" line."""
+    text = pathlib.Path(path).read_text(encoding="utf-8-sig").strip()
+    if CHAT_MARK.search(text) or text.startswith("{"):
+        return read_narrative(path).get("chat", "")
+    if "\n" not in text and "\\n" in text:  # written as one line with literal \n
+        text = text.replace("\\r", "").replace("\\n", "\n")
+    return text
+
+
+def build_daily(report_file, day):
+    """A PDF of one day's Telegram report (sent on days without the weekly PDF)."""
+    chat = chat_html(read_chat(report_file))
+    if not chat:
+        raise SystemExit(f"no daily PDF: {report_file} has no report text")
+    now = datetime.datetime.now()
+    html_text = f"""<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Tren Marketplace</title>
+<style>{CSS}</style></head><body>
+<div class="header"><div class="logo">t<span>o</span>rch</div>
+<h1>Laporan Tren Marketplace - Harian</h1>
+<div class="sub">Shopee · TikTok Shop · Lazada (Indonesia) · Data per {tanggal(day)} ·
+dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
+<div class="page">
+{chat}
+<p class="chart-sub">Data dari Datapinter (pencarian marketplace). Angka "terjual 30 hari" adalah perkiraan marketplace;
+gunakan sebagai sinyal, bukan angka pasti. Laporan mingguan lengkap dikirim setiap Senin.</p>
+</div></body></html>"""
+    REPORTS.mkdir(exist_ok=True)
+    return to_pdf(html_text, REPORTS / f"Laporan_Harian_Tren_Marketplace_{day}.pdf")
+
+
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    print(build(sys.argv[1] if len(sys.argv) > 1 else None))
+    if len(sys.argv) > 1 and sys.argv[1] == "--daily":
+        # weekly_pdf.py --daily <report file> <YYYY-MM-DD>
+        print(build_daily(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else datetime.date.today().isoformat()))
+    else:
+        print(build(sys.argv[1] if len(sys.argv) > 1 else None))

@@ -52,6 +52,17 @@ How it is built:
    about that instead of the report.
 3. The reply ends with `MEDIA:<pdf path>`, which Hermes sends as a Telegram document.
 
+### Daily PDF (other days)
+
+On the other days the message carries a PDF of that day's report
+(`data/reports/Laporan_Harian_Tren_Marketplace_<date>.pdf`): the same report as the
+chat, laid out as product cards with clickable links. The collector prints the steps;
+the agent writes its report to `data/reports/harian-<date>.txt` (plain text) and runs
+`weekly_pdf.py --daily <file> <date>`, then attaches it with `MEDIA:`. If the PDF step
+fails the text report still goes out, without an attachment. Mondays get the weekly PDF
+instead (it opens with the same report), and so does a Monday without enough history,
+which falls back to the daily PDF.
+
 The PDF is printed by a headless browser: Microsoft Edge on Windows (comes with it),
 Google Chrome or Chromium on Linux (see the Ubuntu setup below; `PDF_BROWSER` overrides
 the path). Build one by hand:

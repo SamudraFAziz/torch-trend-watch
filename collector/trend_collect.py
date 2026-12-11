@@ -357,6 +357,8 @@ def main():
         w = trends.weekly(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
         if "error" not in w:
             weekly_pdf_step(w["today"])
+            return
+    daily_pdf_step()  # other days (or no weekly history yet): a PDF of today's report
 
 
 def weekly_pdf_step(day):
@@ -372,6 +374,21 @@ def weekly_pdf_step(day):
     print(f"\n# WEEKLY PDF (data only, already built): {pdf}")
     print(f"# WEEKLY PDF narrative file to write: {narrative}")
     print(f'# WEEKLY PDF rebuild command: "{sys.executable}" "{pathlib.Path(weekly_pdf.__file__)}" "{narrative}"')
+
+
+def daily_pdf_step():
+    """Print the steps for the agent to turn today's Telegram report into a PDF."""
+    import weekly_pdf  # collector/weekly_pdf.py
+    if not weekly_pdf.find_browser():
+        print("\n# DAILY PDF: no browser to print it; send the text report only")
+        return
+    day = trends.con.execute("SELECT MAX(day) FROM snap").fetchone()[0] or \
+        datetime.datetime.now(WIB).date().isoformat()
+    report_file = weekly_pdf.REPORTS / f"harian-{day}.txt"
+    weekly_pdf.REPORTS.mkdir(exist_ok=True)
+    print(f"\n# DAILY PDF report file to write: {report_file}")
+    print(f'# DAILY PDF build command: "{sys.executable}" "{pathlib.Path(weekly_pdf.__file__)}" '
+          f'--daily "{report_file}" {day}')
 
 
 if __name__ == "__main__":
