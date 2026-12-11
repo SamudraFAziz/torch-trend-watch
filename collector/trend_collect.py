@@ -14,9 +14,11 @@ Manual run, Linux:
 Options:  --report-only   skip Datapinter calls, just print the report
           --keys          print the raw field names of the first result per tool
           --usage         show how many Datapinter calls the collector made today (WIB)
+          --check         connect to Datapinter and list its tools (tests the login, no units)
           --weekly        add the weekly summary (otherwise only on Mondays)
 """
 import asyncio
+import contextlib
 import datetime
 import json
 import os
@@ -162,7 +164,37 @@ def load_yaml(path):
         return YAML(typ="safe").load(text)
 
 
-async def collect(cfg, show_keys=False):
+def http_auth(provider):
+    """Hermes's OAuth provider as something httpx accepts.
+
+    With mcp 1.x (Windows laptop) the provider is an httpx.Auth already. The newer
+    Hermes on Linux uses mcp 2.x, whose provider httpx rejects ("Invalid auth
+    argument"), so wrap it: forward httpx's auth flow to the provider's own flow.
+    """
+    import httpx
+    if provider is None or isinstance(provider, httpx.Auth):
+        return provider
+
+    class Wrapped(httpx.Auth):
+        requires_request_body = getattr(provider, "requires_request_body", False)
+        requires_response_body = getattr(provider, "requires_response_body", False)
+
+        async def async_auth_flow(self, request):
+            flow = provider.async_auth_flow(request)
+            try:
+                outgoing = await flow.__anext__()
+                while True:
+                    response = yield outgoing
+                    outgoing = await flow.asend(response)
+            except StopAsyncIteration:
+                return
+
+    return Wrapped()
+
+
+@contextlib.asynccontextmanager
+async def datapinter_session():
+    """An initialized MCP session to Datapinter, using Hermes's saved login."""
     import httpx
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
@@ -171,7 +203,25 @@ async def collect(cfg, show_keys=False):
 
     url = load_yaml(HERMES / "config.yaml")["mcp_servers"]["datapinter"]["url"]
     with suppress_interactive_oauth():
-        auth = get_manager().get_or_build_provider("datapinter", url, None)
+        auth = http_auth(get_manager().get_or_build_provider("datapinter", url, None))
+    async with httpx.AsyncClient(auth=auth, follow_redirects=True,
+                                 timeout=httpx.Timeout(30, read=300)) as hc:
+        async with streamable_http_client(url, http_client=hc) as streams:
+            # mcp 1.x yields (read, write, get_session_id); later versions may yield fewer
+            async with ClientSession(streams[0], streams[1]) as s:
+                await s.initialize()
+                yield s
+
+
+async def check():
+    """Connect and list Datapinter's tools: tests the login and connection, no units used."""
+    async with datapinter_session() as s:
+        tools = await s.list_tools()
+    print(f"Datapinter connection OK: {len(tools.tools)} tools (no units used)")
+
+
+async def collect(cfg, show_keys=False):
+    import anyio
 
     jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]]
     jobs += [(p, k) for k in cfg.get("brand_keywords", []) for p in cfg.get("brand_platforms", [])]
@@ -181,51 +231,49 @@ async def collect(cfg, show_keys=False):
 
     async def run_session():
         """Work through jobs from st['next']; each search is saved as soon as it arrives."""
-        async with httpx.AsyncClient(auth=auth, follow_redirects=True,
-                                     timeout=httpx.Timeout(30, read=300)) as hc:
-            async with streamable_http_client(url, http_client=hc) as (r, w, _):
-                async with ClientSession(r, w) as s:
-                    await s.initialize()
-                    while st["next"] < len(jobs) and not st["stop"]:
-                        platform, keyword = jobs[st["next"]]
-                        st["next"] += 1  # never retry a call: a failed call may still cost a unit
-                        if st["calls"]:
-                            await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
-                        name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
-                        st["calls"] += 1
-                        try:
-                            # a call that never answers would hang the whole run (seen 9 Dec):
-                            # give up on it after CALL_TIMEOUT and go on with the next search
-                            res = await s.call_tool(name, args,
-                                                    read_timeout_seconds=datetime.timedelta(seconds=CALL_TIMEOUT))
-                        except Exception as e:  # error on this call; the connection may also be broken
-                            log_call(name, keyword, False)
-                            st["log"].append(f"{platform}/{keyword}: ERROR {e or type(e).__name__}")
-                            raise
-                        log_call(name, keyword, not res.isError)
-                        text = " ".join(getattr(c, "text", "") for c in res.content)
-                        if res.isError:
-                            st["log"].append(f"{platform}/{keyword}: ERROR {text[:200]}")
-                            if any(w in text.lower() for w in ("quota", "limit", "allowance", "exhaust")):
-                                st["log"].append("Stopping early: Datapinter quota/limit reached.")
-                                st["stop"] = True
-                            continue
-                        data = res.structuredContent
-                        if data is None:
-                            try:
-                                data = json.loads(text)
-                            except ValueError:
-                                data = {}
-                        items = find_items(data)
-                        if show_keys and name not in seen_keys and items:
-                            seen_keys.add(name)
-                            print(f"{name} fields: {sorted(items[0].keys())}")
-                        got = [to_row(i, platform, cfg["country"], keyword) for i in items]
-                        ok, bad = trends.save_rows(got)  # save now, so a later crash loses nothing
-                        st["rows"].extend(got)
-                        st["ok"] += ok
-                        st["bad"].extend(bad)
-                        st["log"].append(f"{platform}/{keyword}: {len(got)} products")
+        async with datapinter_session() as s:
+            while st["next"] < len(jobs) and not st["stop"]:
+                platform, keyword = jobs[st["next"]]
+                st["next"] += 1  # never retry a call: a failed call may still cost a unit
+                if st["calls"]:
+                    await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
+                name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
+                st["calls"] += 1
+                try:
+                    # a call that never answers would hang the whole run (seen 9 Dec):
+                    # give up on it after CALL_TIMEOUT and go on with the next search
+                    # (anyio timeout: works with every mcp version)
+                    with anyio.fail_after(CALL_TIMEOUT):
+                        res = await s.call_tool(name, args)
+                except Exception as e:  # error on this call; the connection may also be broken
+                    log_call(name, keyword, False)
+                    st["log"].append(f"{platform}/{keyword}: ERROR {e or type(e).__name__}")
+                    raise
+                is_error = getattr(res, "isError", getattr(res, "is_error", False))  # field name differs across mcp versions
+                log_call(name, keyword, not is_error)
+                text = " ".join(getattr(c, "text", "") for c in res.content)
+                if is_error:
+                    st["log"].append(f"{platform}/{keyword}: ERROR {text[:200]}")
+                    if any(w in text.lower() for w in ("quota", "limit", "allowance", "exhaust")):
+                        st["log"].append("Stopping early: Datapinter quota/limit reached.")
+                        st["stop"] = True
+                    continue
+                data = getattr(res, "structuredContent", getattr(res, "structured_content", None))
+                if data is None:
+                    try:
+                        data = json.loads(text)
+                    except ValueError:
+                        data = {}
+                items = find_items(data)
+                if show_keys and name not in seen_keys and items:
+                    seen_keys.add(name)
+                    print(f"{name} fields: {sorted(items[0].keys())}")
+                got = [to_row(i, platform, cfg["country"], keyword) for i in items]
+                ok, bad = trends.save_rows(got)  # save now, so a later crash loses nothing
+                st["rows"].extend(got)
+                st["ok"] += ok
+                st["bad"].extend(bad)
+                st["log"].append(f"{platform}/{keyword}: {len(got)} products")
 
     reconnects = 0
     while st["next"] < len(jobs) and not st["stop"]:
@@ -280,6 +328,9 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if "--usage" in sys.argv:
         usage()
+        return
+    if "--check" in sys.argv:
+        asyncio.run(check())
         return
     if not WATCHLIST.exists():
         WATCHLIST.write_text(json.dumps(DEFAULT_WATCHLIST, indent=2), encoding="utf-8")
