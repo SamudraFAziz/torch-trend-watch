@@ -33,6 +33,9 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 | 🏷️ Pantauan merek | best seller per brand search (Torch and competitors), any price, flagged when rising. Likely fakes are left out: titles with "kw", "bukan ori", "replika" etc., and prices below Rp30.000 or below 20% of the brand's median price (sellers put "Consina" or "Arei" in the titles of other brands' bags) |
 | 📅 Ringkasan mingguan | Mondays only: week-over-week change per category and brand, plus the biggest 30-day sales gains (same products at both ends of the week) |
 
+The rules for each report section (in Indonesian, for the team) are in
+[ATURAN_LAPORAN.md](ATURAN_LAPORAN.md); update it when the thresholds change.
+
 ### Weekly PDF (Mondays)
 
 On Mondays the Telegram message also carries a PDF in the Torch report style
