@@ -164,48 +164,34 @@ def load_yaml(path):
         return YAML(typ="safe").load(text)
 
 
-def http_auth(provider):
-    """Hermes's OAuth provider as something httpx accepts.
+def http_module():
+    """The HTTP library the installed mcp uses: httpx2 for mcp 2.x (Linux VM), else httpx.
 
-    With mcp 1.x (Windows laptop) the provider is an httpx.Auth already. The newer
-    Hermes on Linux uses mcp 2.x, whose provider httpx rejects ("Invalid auth
-    argument"), so wrap it: forward httpx's auth flow to the provider's own flow.
+    Hermes's OAuth login object belongs to that library, so the client must too:
+    mixing them fails with "Invalid auth argument" or "sync request with an AsyncClient".
     """
-    import httpx
-    if provider is None or isinstance(provider, httpx.Auth):
-        return provider
-
-    class Wrapped(httpx.Auth):
-        requires_request_body = getattr(provider, "requires_request_body", False)
-        requires_response_body = getattr(provider, "requires_response_body", False)
-
-        async def async_auth_flow(self, request):
-            flow = provider.async_auth_flow(request)
-            try:
-                outgoing = await flow.__anext__()
-                while True:
-                    response = yield outgoing
-                    outgoing = await flow.asend(response)
-            except StopAsyncIteration:
-                return
-
-    return Wrapped()
+    try:
+        import httpx2
+        return httpx2
+    except ImportError:
+        import httpx
+        return httpx
 
 
 @contextlib.asynccontextmanager
 async def datapinter_session():
     """An initialized MCP session to Datapinter, using Hermes's saved login."""
-    import httpx
     from mcp import ClientSession
     from mcp.client.streamable_http import streamable_http_client
     from tools.mcp_oauth import suppress_interactive_oauth
     from tools.mcp_oauth_manager import get_manager
 
+    hx = http_module()
     url = load_yaml(HERMES / "config.yaml")["mcp_servers"]["datapinter"]["url"]
     with suppress_interactive_oauth():
-        auth = http_auth(get_manager().get_or_build_provider("datapinter", url, None))
-    async with httpx.AsyncClient(auth=auth, follow_redirects=True,
-                                 timeout=httpx.Timeout(30, read=300)) as hc:
+        auth = get_manager().get_or_build_provider("datapinter", url, None)
+    async with hx.AsyncClient(auth=auth, follow_redirects=True,
+                              timeout=hx.Timeout(30, read=300)) as hc:
         async with streamable_http_client(url, http_client=hc) as streams:
             # mcp 1.x yields (read, write, get_session_id); later versions may yield fewer
             async with ClientSession(streams[0], streams[1]) as s:
