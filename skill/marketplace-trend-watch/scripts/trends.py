@@ -29,6 +29,8 @@ con.execute("""CREATE TABLE IF NOT EXISTS snap(
   PRIMARY KEY(day, platform, product_id))""")
 if "created_at" not in [r[1] for r in con.execute("PRAGMA table_info(snap)")]:
     con.execute("ALTER TABLE snap ADD COLUMN created_at TEXT")
+if "image" not in [r[1] for r in con.execute("PRAGMA table_info(snap)")]:
+    con.execute("ALTER TABLE snap ADD COLUMN image TEXT")  # product photo URL, for the PDF thumbnails
 # every (search keyword -> product) hit; snap keeps one row per product per day, so a
 # product found by two searches (e.g. "tas ransel" and "tas eiger") is only here twice
 con.execute("""CREATE TABLE IF NOT EXISTS seen(
@@ -81,17 +83,27 @@ def save_rows(rows):
         price, total, monthly, revenue = vals
         con.execute(
             "INSERT OR REPLACE INTO snap(ts, day, platform, country, keyword, product_id, title, price,"
-            " total_sold, monthly_sold, revenue, url, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+            " total_sold, monthly_sold, revenue, url, created_at, image) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
                 now.isoformat(timespec="minutes"), now.date().isoformat(),
                 str(r["platform"]).lower(), (r.get("country") or "").upper(), r.get("keyword"),
                 pid, r.get("title"), price,
                 None if total is None else int(total), None if monthly is None else int(monthly),
-                revenue, r.get("url"), (r.get("created_at") or None) and str(r["created_at"])[:10]))
+                revenue, r.get("url"), (r.get("created_at") or None) and str(r["created_at"])[:10],
+                image_url(r.get("image"))))
         con.execute("INSERT OR REPLACE INTO seen VALUES(?,?,?,?,?)", (
             now.date().isoformat(), str(r["platform"]).lower(), r.get("keyword"), pid, rank))
         ok += 1
     con.commit()
     return ok, bad
+
+
+def image_url(v):
+    """The photo URL from a search result (a string, or the first of a list); None if none."""
+    if isinstance(v, list):
+        v = v[0] if v else None
+    if isinstance(v, dict):
+        v = v.get("url")
+    return v if isinstance(v, str) and v.startswith("http") else None
 
 
 def save(path):

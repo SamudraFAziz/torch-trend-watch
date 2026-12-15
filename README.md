@@ -66,6 +66,12 @@ fails the text report still goes out, without an attachment. Mondays get the wee
 instead (it opens with the same report), and so does a Monday without enough history,
 which falls back to the daily PDF.
 
+Both PDFs show a small product photo next to each product that has one link: the
+collector stores the `image` URL from the search results (no extra units) in
+`snap.image`, and the PDF matches report links to it by URL or item id. The photos are
+loaded from the marketplace when the PDF is printed; one that fails to load is left out.
+Products collected before this was added (15 Dec 2026) have no photo.
+
 The PDF is printed by a headless browser: Microsoft Edge on Windows (comes with it),
 Google Chrome or Chromium on Linux (see the Ubuntu setup below; `PDF_BROWSER` overrides
 the path). Build one by hand:

@@ -160,6 +160,12 @@ td a { color: #175f5b; text-decoration: none; }
 .paren { color: #888; font-style: italic; font-size: 9pt; }
 .chat-foot { color: #888; font-size: 8pt; margin-top: 5mm; }
 .break { break-before: page; }
+.thumb { flex: 0 0 auto; width: 16mm; height: 16mm; object-fit: cover; border-radius: 1mm; background: #f1f3f4; }
+.wi { display: flex; gap: 2.5mm; } .wi > div { flex: 1; min-width: 0; }
+.bul li.wi { list-style: none; margin-left: -5mm; }
+.bul .thumb { width: 11mm; height: 11mm; }
+td.pr { display: flow-root; }
+td .thumb { float: left; width: 11mm; height: 11mm; margin-right: 2mm; }
 """
 
 CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
@@ -182,6 +188,54 @@ def read_narrative(path):
         if chat.strip():
             nar["chat"] = chat
     return nar
+
+
+_IMAGES = None
+
+
+def images():
+    """Product photo URLs from the last two weeks, by short URL and by product id (newest wins)."""
+    global _IMAGES
+    if _IMAGES is None:
+        _IMAGES = {}
+        try:
+            rows = trends.con.execute(
+                "SELECT product_id, url, image FROM snap WHERE image IS NOT NULL"
+                " AND day >= date('now', '-14 day') ORDER BY day").fetchall()
+        except Exception:  # an old database without the image column
+            rows = []
+        for pid, url, img in rows:
+            _IMAGES[str(pid)] = img
+            if url:
+                _IMAGES[trends.short_url(url)] = img
+    return _IMAGES
+
+
+def image_for(url):
+    """The photo for a product link (as written in the report), or None."""
+    if not url:
+        return None
+    imgs = images()
+    u = trends.short_url(url.rstrip(").,;"))
+    if u in imgs:
+        return imgs[u]
+    for digits in reversed(re.findall(r"\d{6,}", u)):  # item id inside the link
+        if digits in imgs:
+            return imgs[digits]
+    return None
+
+
+def thumb(url):
+    """A small product photo; removed if it fails to load, nothing if there is no photo."""
+    src = image_for(url)
+    return (f'<img class="thumb" src="{e(src)}" referrerpolicy="no-referrer" '
+            f'onerror="this.parentNode.classList.remove(\'wi\'); this.remove()">') if src else ""
+
+
+def only_url(lines):
+    """The product link of an item/bullet; None when it has none or several (a list of products)."""
+    urls = [u for s in lines for u in URL.findall(s)]
+    return urls[0] if len(urls) == 1 else None
 
 
 def link(line):
@@ -246,7 +300,15 @@ def item_html(lines):
             rows.append(f'<div class="torch">{link(s)}</div>')
         else:
             rows.append(f"<div>{link(s)}</div>")
-    return f'<div class="prod">{head}{"".join(rows)}</div>'
+    img = thumb(only_url(lines))
+    body = f'{head}{"".join(rows)}'
+    return f'<div class="prod wi">{img}<div>{body}</div></div>' if img else f'<div class="prod">{body}</div>'
+
+
+def bullet_html(lines):
+    body = label(lines[0]) + "".join(f'<div class="sub">{link(x)}</div>' for x in lines[1:])
+    img = thumb(only_url(lines))
+    return f'<li class="wi">{img}<div>{body}</div></li>' if img else f"<li>{body}</li>"
 
 
 def chat_html(text):
@@ -261,8 +323,7 @@ def chat_html(text):
         if items:
             out.append(f'<div class="grid">{"".join(items)}</div>')
         if bullets:
-            lis = "".join(f"<li>{label(b[0])}" + "".join(f'<div class="sub">{link(x)}</div>' for x in b[1:]) + "</li>"
-                          for b in bullets)
+            lis = "".join(bullet_html(b) for b in bullets)
             out.append(f'<ul class="bul">{lis}</ul>')
         if in_summary:
             out.append("</div>")
@@ -364,7 +425,7 @@ def build_html(w, nar):
         for c in cats)
 
     riser_rows = "\n".join(
-        f"<tr><td>{n}</td><td><a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a></td>"
+        f"<tr><td>{n}</td><td class='pr'>{thumb(r['url'])}<a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a></td>"
         f"<td class='nw'>{e(PLATFORM.get(r['platform'], r['platform']))}</td><td class='n'>{rp(r['price'])}</td>"
         f"<td class='n'>{angka(r['start'])} → {angka(r['end'])}</td><td class='n up'>+{angka(r['gain'])} ({persen(r['change'])})</td></tr>"
         for n, r in enumerate(w["risers"], 1)) or "<tr><td colspan='6' class='muted'>Belum ada produk dengan kenaikan berarti minggu ini.</td></tr>"
@@ -373,7 +434,7 @@ def build_html(w, nar):
         f"<tr><td><b>{e(kapital(b['keyword'].split()[-1]))}</b></td><td class='n'>{b['results']}</td>"
         f"<td class='n'>{angka(b.get('total_now', 0))}</td>"
         f"<td class='n {cls(b['change'])}'>{persen(b['change']) if b['change'] is not None else '<span class=muted>baru</span>'}</td>"
-        f"<td><a href='{e(b.get('top_url', ''))}'>{e(potong(b.get('top_title'), 60))}</a></td>"
+        f"<td class='pr'>{thumb(b.get('top_url'))}<a href='{e(b.get('top_url', ''))}'>{e(potong(b.get('top_title'), 60))}</a></td>"
         f"<td class='n'>{rp(b.get('top_price'))}</td><td class='n'>{angka(b.get('top_monthly') or 0)}</td></tr>"
         for b in w["brands"])
     brand_block = f"""<div class="keep"><h3>Pantauan merek</h3>

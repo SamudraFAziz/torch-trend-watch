@@ -150,6 +150,7 @@ def to_row(item, platform, country, keyword):
         "revenue": first(item, "revenue", "monthlyRevenue"),
         "url": first(item, "url", "link", "productUrl"),
         "created_at": first(item, "createdAt", "listingDate", "created_at", "ctime"),
+        "image": first(item, "image", "imageUrl", "thumbnail", "cover"),  # shown in the PDF
     }
 
 
