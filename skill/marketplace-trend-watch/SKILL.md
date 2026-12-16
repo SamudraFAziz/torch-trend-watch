@@ -36,6 +36,9 @@ The report is read on a phone in Telegram by the Torch team. Write it **in
 Indonesian** (Bahasa Indonesia, casual-professional). Telegram here shows plain
 text: **no Markdown at all** — no `#`, no `**bold**`, no `[text](url)` links,
 no tables. Paste URLs bare, exactly as the script gives them (already shortened).
+Copy every digit of a link from the script output; one changed digit opens an empty
+page. The PDF command checks the links: for each "# LINK FIXED ... wrong -> right"
+line it prints, use the right link in your Telegram reply.
 
 Use exactly this layout (one fact per line, blank line between items):
 
@@ -148,7 +151,8 @@ Rules:
      After the JSON, in the same file, add a line `=== CHAT ===` and then your full
      Telegram report exactly as you will send it (title to footer, same text). Write the
      report first, then the file, then reply with that same report. The PDF opens with it.
-  2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It prints the PDF path.
+  2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It prints the PDF path
+     (and "# LINK FIXED" lines if you copied a link wrongly: fix those in your reply).
   3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
      code block) so Telegram attaches the PDF. If step 1 or 2 fails, still attach the
      data-only PDF path. If the script printed "# WEEKLY PDF: failed", attach nothing.
@@ -161,7 +165,8 @@ Rules:
   i.e. on days without the weekly PDF): attach today's report as a PDF too.
   1. Write your report first. Then write_file that path with your full Telegram report
      exactly as you will send it (title to footer, same text, plain text, no JSON).
-  2. Run the "# DAILY PDF build command" exactly as printed. It prints the PDF path.
+  2. Run the "# DAILY PDF build command" exactly as printed. It prints the PDF path
+     (and "# LINK FIXED" lines if you copied a link wrongly: fix those in your reply).
   3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
      code block) so Telegram attaches the PDF. If step 1 or 2 fails, attach nothing.
   Mention it in one line before the footer: "📎 Laporan hari ini (PDF) terlampir."

@@ -555,11 +555,66 @@ def build(narrative=None):
     if "error" in w:
         raise SystemExit(f"no weekly PDF: {w['error']}")
     nar = read_narrative(narrative) if narrative else {}
+    if nar.get("chat"):
+        nar["chat"], fixes = fix_links(nar["chat"])
+        report_fixes(fixes)
     prefetch_photos(URL.findall(nar.get("chat") or "") + [r["url"] for r in w["risers"]]
                     + [b.get("top_url") for b in w["brands"]])
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"Laporan_Tren_Marketplace_{w['today']}.pdf"
     return to_pdf(build_html(w, nar), out)
+
+
+def _distance(a, b):
+    """Edit distance (insert, delete, change one character)."""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def fix_links(text):
+    """Put back product links the agent copied wrongly.
+
+    The agent retypes each link from the script output, and now and then changes a digit
+    (17 Dec: shop 1135970515 became 1135977515, so the Shopee link opened an empty page).
+    Every link in the report is checked against the products collected in the last 30 days.
+    A link that is not one of them is replaced by the product with the same product id in
+    it, or else by the one link that differs by at most 2 characters.
+    Returns (fixed text, [(wrong, right), ...])."""
+    if not text:
+        return text, []
+    rows = trends.con.execute(
+        "SELECT product_id, url FROM snap WHERE url IS NOT NULL AND day >= date('now', '-30 day')").fetchall()
+    known, by_id = set(), {}
+    for pid, url in rows:
+        u = trends.short_url(url)
+        known.add(u)
+        by_id[str(pid)] = u
+    fixes = []
+    for raw in dict.fromkeys(URL.findall(text)):
+        url = raw.rstrip(").,;")
+        if url in known or trends.short_url(url) in known:
+            continue
+        right = next((by_id[d] for d in reversed(re.findall(r"\d{6,}", url)) if d in by_id), None)
+        if right is None:
+            near = sorted((_distance(url, k), k) for k in known if abs(len(k) - len(url)) <= 2)
+            if near and near[0][0] <= 2 and (len(near) == 1 or near[1][0] > near[0][0]):
+                right = near[0][1]
+        if right and right != url:
+            fixes.append((url, right))
+    for wrong, right in fixes:
+        text = re.sub(re.escape(wrong) + r"(?![\w/.-])", right, text)
+    return text, fixes
+
+
+def report_fixes(fixes):
+    """Tell the agent which links were wrong, so its Telegram reply uses the right ones."""
+    for wrong, right in fixes:
+        print(f"# LINK FIXED (use the right link in your reply): {wrong} -> {right}")
 
 
 def read_chat(path):
@@ -574,7 +629,8 @@ def read_chat(path):
 
 def build_daily(report_file, day):
     """A PDF of one day's Telegram report (sent on days without the weekly PDF)."""
-    text = read_chat(report_file)
+    text, fixes = fix_links(read_chat(report_file))
+    report_fixes(fixes)
     prefetch_photos(URL.findall(text or ""))
     chat = chat_html(text)
     if not chat:
