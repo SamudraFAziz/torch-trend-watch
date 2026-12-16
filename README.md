@@ -95,6 +95,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `max_calls` | 50 | hard cap on Datapinter calls per run (now 12x3 + 5x2 = 46) |
 | `seconds_between_calls` | 7 | stays under Datapinter's 10 calls/minute |
 | `price_min` / `price_max` | 50000 / 1500000 | price range (Rp) for the main report sections |
+| `price_bands` | [100000, 200000] | band limits inside the range; products are labelled <100rb, 100-200rb, 200rb-1,5jt |
 
 Changing the price range costs nothing: all products are still collected.
 

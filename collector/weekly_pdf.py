@@ -426,7 +426,7 @@ def build_html(w, nar):
 
     riser_rows = "\n".join(
         f"<tr><td>{n}</td><td class='pr'>{thumb(r['url'])}<a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a></td>"
-        f"<td class='nw'>{e(PLATFORM.get(r['platform'], r['platform']))}</td><td class='n'>{rp(r['price'])}</td>"
+        f"<td class='nw'>{e(PLATFORM.get(r['platform'], r['platform']))}</td><td class='n'>{rp(r['price'])}{'<br><span class=muted>' + e(r['band']) + '</span>' if r.get('band') else ''}</td>"
         f"<td class='n'>{angka(r['start'])} → {angka(r['end'])}</td><td class='n up'>+{angka(r['gain'])} ({persen(r['change'])})</td></tr>"
         for n, r in enumerate(w["risers"], 1)) or "<tr><td colspan='6' class='muted'>Belum ada produk dengan kenaikan berarti minggu ini.</td></tr>"
 
@@ -518,6 +518,7 @@ def to_pdf(html_text, out):
 
 def build(narrative=None):
     cfg = json.loads((trends.DATA_DIR / "watchlist.json").read_text(encoding="utf-8"))
+    trends.PRICE_BANDS = cfg.get("price_bands", trends.PRICE_BANDS) or []
     w = trends.weekly_data(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
     if "error" in w:
         raise SystemExit(f"no weekly PDF: {w['error']}")

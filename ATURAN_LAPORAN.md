@@ -19,6 +19,10 @@ Kalau salah satu file itu diubah, perbarui juga dokumen ini.
 - Semua produk yang ditemukan disimpan sebagai **snapshot** hari itu. Angka utama yang
   dipakai adalah **"terjual 30 hari"**, yaitu perkiraan dari marketplace.
 - **Rentang harga utama: Rp50.000 – Rp1.500.000.** Ini segmen pesaing langsung Torch.
+- **Tiga kelas harga** di dalam rentang itu: **<100rb**, **100–200rb**, **200rb–1,5jt**.
+  Setiap produk di bagian utama dan di Kenaikan terbesar (mingguan) diberi label kelasnya
+  setelah harga, misalnya "Shopee · Rp92.500 · <100rb". Label ini hanya keterangan:
+  daftar produknya tetap satu, tidak dipecah per kelas.
 
 ## 🔑 Ringkasan hari ini
 

@@ -76,6 +76,7 @@ DEFAULT_WATCHLIST = {
     "seconds_between_calls": 7,
     "price_min": 50000,     # report focus range (Rp); products outside it are shown
     "price_max": 1500000,   # only briefly as category signals
+    "price_bands": [100000, 200000],  # band limits inside the range: <100rb, 100-200rb, 200rb-1,5jt
 }
 WIB = datetime.timezone(datetime.timedelta(hours=7))  # Datapinter quota resets at midnight WIB
 trends.con.execute("CREATE TABLE IF NOT EXISTS calls(ts TEXT, day_wib TEXT, tool TEXT, keyword TEXT, ok INTEGER)")
@@ -322,6 +323,7 @@ def main():
     if not WATCHLIST.exists():
         WATCHLIST.write_text(json.dumps(DEFAULT_WATCHLIST, indent=2), encoding="utf-8")
     cfg = {**DEFAULT_WATCHLIST, **json.loads(WATCHLIST.read_text(encoding="utf-8"))}
+    trends.PRICE_BANDS = cfg.get("price_bands") or []
 
     once = DATA_DIR / "REPORT_ONLY_ONCE"  # create this file to make the next run (e.g. cron) skip Datapinter once
     report_only = "--report-only" in sys.argv or once.exists()

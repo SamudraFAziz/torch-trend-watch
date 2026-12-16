@@ -50,7 +50,7 @@ Use exactly this layout (one fact per line, blank line between items):
 🚀 NAIK CEPAT
 
 1. <short product name, max ~6 words>
-   Shopee · Rp17.200
+   Shopee · Rp67.200 · <100rb
    📈 2,2x: ~60/hari (sebelumnya 28/hari)
    💡 <why, max ~8 words; mark guesses with "(dugaan)">
    🎯 Torch: <angle, max ~8 words>
@@ -79,7 +79,7 @@ script says RISING; write "(tidak ada hasil)" if a brand had no results)
 • Kategori naik: tas umroh +2%, tas travel +2% · turun: … (max 3 each, skip ±0%)
 • Merek: Torch +5% · Eiger +12% · … (one line, skip if the script has none)
 • Kenaikan terbesar minggu ini:
-  1. <short name> · Rp92.500 · 745 → 946 terjual/30 hari (+27%)
+  1. <short name> · Rp92.500 (<100rb) · 745 → 946 terjual/30 hari (+27%)
      🔗 <url>
   (max 3, from "Biggest 30-day sales gains this week")
 • 💬 <1-2 sentences: what the week means for Torch>
@@ -103,6 +103,13 @@ Rules:
   or pricier products are in "Outside price range": show them only in SINYAL TREN,
   as hints about which product types are rising, never as price benchmarks. Use the
   range the script prints in the SINYAL TREN heading. The Ringkasan may draw on both.
+- Price bands: inside the range the script tags each product with its band in
+  brackets after the price ("@ Rp92,500 [<100rb]"; bands listed on the "Price bands"
+  line, now <100rb, 100-200rb, 200rb-1,5jt). Copy that band after the price in the
+  item's platform line ("Shopee · Rp92.500 · <100rb") and in RINGKASAN MINGGUAN
+  ("Rp92.500 (<100rb)"). Never work it out yourself; no band in SINYAL TREN or
+  PANTAUAN MEREK. When a band clearly dominates the risers, say so in the Ringkasan
+  (e.g. "kenaikan terbanyak di 100-200rb").
 - Brand watch already leaves out likely fakes (titles saying "kw"/"bukan ori", or
   prices far below the brand's normal range; the script says how many). Don't add them
   back. If many were left out for Torch itself, mention it in the Ringkasan: someone

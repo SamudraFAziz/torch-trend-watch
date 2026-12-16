@@ -158,6 +158,42 @@ FRESH_DAYS = 180    # "Fresh & fast": launched at most this many days ago ...
 FRESH_SHARE = 0.20  # ... or this share of all-time sales came in the last 30 days
 
 
+# Price bands inside the focus range: the limits between them (Rp). The collector sets
+# this from "price_bands" in watchlist.json; each in-range product gets a band label.
+PRICE_BANDS = [100_000, 200_000]
+
+
+def rupiah_short(n):
+    """100000 -> 100rb, 1500000 -> 1,5jt"""
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:g}jt".replace(".", ",")
+    return f"{n / 1000:g}rb".replace(".", ",")
+
+
+def price_band(price, price_max=None):
+    """The band label of an in-range price: <100rb, 100-200rb, 200rb-1,5jt."""
+    if price is None:
+        return None
+    limits = sorted(PRICE_BANDS)
+    if not limits:
+        return None
+    if price < limits[0]:
+        return f"<{rupiah_short(limits[0])}"
+    for lo, hi in zip(limits, limits[1:]):
+        if price < hi:
+            a, b = rupiah_short(lo), rupiah_short(hi)
+            return f"{a[:-2] if a[-2:] == b[-2:] else a}-{b}"  # 100-200rb, 200rb-1,5jt
+    if price_max is not None:
+        return f"{rupiah_short(limits[-1])}-{rupiah_short(price_max)}"
+    return f">{rupiah_short(limits[-1])}"
+
+
+def band_names(price_max=None):
+    limits = sorted(PRICE_BANDS)
+    probes = [limits[0] - 1] + limits
+    return [price_band(p, price_max) for p in probes]
+
+
 def report(top=10, price_min=None, price_max=None, brand_keywords=()):
     """price_min/max: products outside this range go to a separate short
     'Outside price range' section (category signals, not direct competitors).
@@ -199,7 +235,8 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
         price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
         inr = c["price"] is not None and (price_min is None or c["price"] >= price_min) \
             and (price_max is None or c["price"] <= price_max)
-        label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price} | {short_url(c['url']) or key[1]}"
+        band = f" [{price_band(c['price'], price_max)}]" if inr and price_band(c["price"], price_max) else ""
+        label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price}{band} | {short_url(c['url']) or key[1]}"
         if key in prev:
             hit = accel_signal(hist.get(key, []), today)
             if hit:
@@ -241,6 +278,8 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
         lo = f"Rp{price_min:,.0f}" if price_min is not None else "any"
         hi = f"Rp{price_max:,.0f}" if price_max is not None else "any"
         print(f"Price range for the main sections: {lo} - {hi}")
+        if PRICE_BANDS:
+            print("Price bands inside it (shown as [band] after the price): " + ", ".join(band_names(price_max)))
 
     print(f"Snapshot {today}: {len(cur)} products, {len(days)} day(s) of history")
     if len(days) < 2:
@@ -371,7 +410,8 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
             continue
         diff = m - old[(p, i)]
         if diff >= 30:
-            risers.append({"platform": p, "title": title or "", "price": price, "start": old[(p, i)],
+            risers.append({"platform": p, "title": title or "", "price": price, "band": price_band(price, price_max),
+                           "start": old[(p, i)],
                            "end": m, "gain": diff, "change": diff / old[(p, i)], "url": short_url(url) or i})
     risers.sort(key=lambda r: r["gain"], reverse=True)
     return {"base": base, "today": today,
@@ -408,7 +448,8 @@ def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
             print("- (none)")
             continue
         print(f"- {r['start']:,} -> {r['end']:,} sold/30d (+{r['gain']:,}, {r['change']:+.1%})  "
-              f"[{r['platform']}] {r['title'][:80]} @ Rp{r['price']:,.0f} | {r['url']}")
+              f"[{r['platform']}] {r['title'][:80]} @ Rp{r['price']:,.0f}"
+              f"{' [' + r['band'] + ']' if r.get('band') else ''} | {r['url']}")
     return w
 
 
