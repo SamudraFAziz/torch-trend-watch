@@ -26,8 +26,11 @@ import re
 import shutil
 import subprocess
 import sys
+import base64
+import concurrent.futures
 import tempfile
 import time
+import urllib.request
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "skill/marketplace-trend-watch/scripts"))
@@ -225,11 +228,40 @@ def image_for(url):
     return None
 
 
+_PHOTOS = {}  # photo URL -> data: URI, or None when it could not be downloaded
+PHOTO_TIMEOUT = 10  # seconds per photo
+PHOTO_MAX_BYTES = 2_500_000
+
+
+def fetch_photo(src):
+    try:
+        req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=PHOTO_TIMEOUT) as r:
+            kind = (r.headers.get("Content-Type") or "").split(";")[0].strip()
+            data = r.read(PHOTO_MAX_BYTES + 1)
+        if not kind.startswith("image/") or not data or len(data) > PHOTO_MAX_BYTES:
+            return None
+        return f"data:{kind};base64,{base64.b64encode(data).decode()}"
+    except Exception:
+        return None
+
+
+def prefetch_photos(links):
+    """Download the photos for these product links first, in parallel and with a timeout,
+    and put them inside the PDF: the browser then needs no network, so a slow image server
+    can no longer make the PDF print time out (seen 16 Dec). Failed photos are left out."""
+    srcs = {image_for(u) for u in links if u} - {None} - set(_PHOTOS)
+    if not srcs:
+        return
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        for src, data in zip(srcs, pool.map(fetch_photo, srcs)):
+            _PHOTOS[src] = data
+
+
 def thumb(url):
-    """A small product photo; removed if it fails to load, nothing if there is no photo."""
-    src = image_for(url)
-    return (f'<img class="thumb" src="{e(src)}" referrerpolicy="no-referrer" '
-            f'onerror="this.parentNode.classList.remove(\'wi\'); this.remove()">') if src else ""
+    """A small product photo; nothing if there is none or it could not be downloaded."""
+    data = _PHOTOS.get(image_for(url))
+    return f'<img class="thumb" src="{data}">' if data else ""
 
 
 def only_url(lines):
@@ -523,6 +555,8 @@ def build(narrative=None):
     if "error" in w:
         raise SystemExit(f"no weekly PDF: {w['error']}")
     nar = read_narrative(narrative) if narrative else {}
+    prefetch_photos(URL.findall(nar.get("chat") or "") + [r["url"] for r in w["risers"]]
+                    + [b.get("top_url") for b in w["brands"]])
     REPORTS.mkdir(exist_ok=True)
     out = REPORTS / f"Laporan_Tren_Marketplace_{w['today']}.pdf"
     return to_pdf(build_html(w, nar), out)
@@ -540,7 +574,9 @@ def read_chat(path):
 
 def build_daily(report_file, day):
     """A PDF of one day's Telegram report (sent on days without the weekly PDF)."""
-    chat = chat_html(read_chat(report_file))
+    text = read_chat(report_file)
+    prefetch_photos(URL.findall(text or ""))
+    chat = chat_html(text)
     if not chat:
         raise SystemExit(f"no daily PDF: {report_file} has no report text")
     now = datetime.datetime.now()
