@@ -73,6 +73,18 @@ downloaded first (in parallel, 10 s timeout each) and embedded in the PDF, so th
 browser needs no network; a photo that fails to download is left out.
 Products collected before this was added (15 Dec 2026) have no photo.
 
+The agent retypes every link and number from the script output, and sometimes gets a
+digit wrong (17 Dec: a Shopee shop id, so the link opened an empty page). Before the
+PDF is printed, the report is checked against the database:
+- every link must be a product collected in the last 30 days, else it is replaced by the
+  product with the same id or the one link that differs by at most 2 characters;
+- for each product with a link: its price, price band and "terjual 30 hari";
+- the footer's product count and units used today.
+
+Wrong values are fixed in the PDF and printed as `# LINK FIXED` / `# NUMBER FIXED` lines,
+so the agent can use the right values in its Telegram message. Not checked: ratios
+(2,2x), per-day paces, release days and the weekly "a → b" sales figures.
+
 The PDF is printed by a headless browser: Microsoft Edge on Windows (comes with it),
 Google Chrome or Chromium on Linux (see the Ubuntu setup below; `PDF_BROWSER` overrides
 the path). Build one by hand:
@@ -107,13 +119,18 @@ Changing the price range costs nothing: all products are still collected.
 - The login expires every 30 days. If runs fail with an auth error:
   `hermes mcp login datapinter`.
 - Datapinter has no usage tool; the collector logs its own calls (`--usage`).
-  Calls the agent makes in chat are not counted there.
+  Calls the agent makes in chat are not counted there, so the skill tells the agent
+  never to call Datapinter itself.
+- Only one collection per day: if the collector already called Datapinter today (WIB),
+  a second run (a manual `hermes cron run`, a retried job) is report-only. Add `--force`
+  to collect again anyway; even then it never plans calls into the last 5 units.
 
 ## Commands (PowerShell, from this folder)
 
 ```
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (46 units)
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --report-only # report from stored data, no units
+& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --force       # collect again on a day that already collected
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --usage       # Datapinter calls today
 hermes cron resume trend-watch    # turn the 08:00 schedule on
 hermes cron pause trend-watch     # turn it off

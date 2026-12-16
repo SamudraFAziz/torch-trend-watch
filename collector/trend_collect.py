@@ -16,6 +16,8 @@ Options:  --report-only   skip Datapinter calls, just print the report
           --usage         show how many Datapinter calls the collector made today (WIB)
           --check         connect to Datapinter and list its tools (tests the login, no units)
           --weekly        add the weekly summary (otherwise only on Mondays)
+          --force         collect even though Datapinter was already called today
+                          (normally a second run that day is report-only)
 """
 import asyncio
 import contextlib
@@ -62,6 +64,8 @@ import trends  # noqa: E402
 
 DATA_DIR = trends.DATA_DIR
 CALL_TIMEOUT = 180  # seconds one Datapinter search may take (normally a few seconds)
+DAILY_UNITS = 100  # Datapinter's daily quota (one unit per search call)
+UNIT_RESERVE = 5  # never plan calls into the last few units of the day
 WATCHLIST = DATA_DIR / "watchlist.json"
 DEFAULT_WATCHLIST = {
     "country": "ID",
@@ -330,6 +334,23 @@ def main():
     if once.exists():
         once.unlink()
         print("# Test run: REPORT_ONLY_ONCE flag found, no Datapinter calls made (data from last collection)")
+    today = datetime.datetime.now(WIB).date().isoformat()
+    used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
+    if not report_only and used and "--force" not in sys.argv:
+        # a second run on the same day (a manual `hermes cron run`, a retried job) would spend
+        # the whole budget again: 14 Dec used 52 units, two full runs would be ~92
+        report_only = True
+        print(f"# Report-only run: Datapinter was already called {used} times today (WIB), "
+              "so no new calls were made (data from last collection). "
+              "To collect again anyway: trend_collect.py --force")
+    if not report_only:
+        left = DAILY_UNITS - UNIT_RESERVE - used
+        if left < cfg["max_calls"]:
+            print(f"# Datapinter budget: {used} units already used today, so at most {max(left, 0)} calls now")
+        cfg["max_calls"] = max(0, min(cfg["max_calls"], left))
+        if not cfg["max_calls"]:
+            report_only = True
+            print("# Report-only run: today's Datapinter units are used up (data from last collection)")
     if not report_only:
         started = time.time()
         try:
@@ -350,7 +371,7 @@ def main():
             print(f"- rejected {pid}: {why}")
     today = datetime.datetime.now(WIB).date().isoformat()
     used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
-    print(f"# Datapinter units used today (WIB): {used} of 100")
+    print(f"# Datapinter units used today (WIB): {used} of {DAILY_UNITS}")
     login_status()
     trends.report(10, cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
     weekly_once = DATA_DIR / "WEEKLY_ONCE"  # create this file to add the weekly summary to the next run (test)

@@ -556,8 +556,7 @@ def build(narrative=None):
         raise SystemExit(f"no weekly PDF: {w['error']}")
     nar = read_narrative(narrative) if narrative else {}
     if nar.get("chat"):
-        nar["chat"], fixes = fix_links(nar["chat"])
-        report_fixes(fixes)
+        nar["chat"] = check_report(nar["chat"], w["today"])
     prefetch_photos(URL.findall(nar.get("chat") or "") + [r["url"] for r in w["risers"]]
                     + [b.get("top_url") for b in w["brands"]])
     REPORTS.mkdir(exist_ok=True)
@@ -617,6 +616,130 @@ def report_fixes(fixes):
         print(f"# LINK FIXED (use the right link in your reply): {wrong} -> {right}")
 
 
+def rp(n):
+    """121790 -> Rp121.790 (Indonesian format, as in the report)."""
+    return "Rp" + f"{int(round(n)):,}".replace(",", ".")
+
+
+def ribuan(n):
+    return f"{int(n):,}".replace(",", ".")
+
+
+ITEM_PRICE = re.compile(r"·\s*Rp([\d.]+)")  # "Shopee · Rp120.878 · 100-200rb", "• Nama · Rp17.200 · 2,4x"
+ITEM_SOLD = re.compile(r"(?<![\d.,])(\d[\d.]*) terjual(?= 30 hari|/30 hari)")
+FOOTER = re.compile(r"(?<![\d.])(\d[\d.]*) produk · (\d+)/100 unit")
+
+
+def fix_numbers(text, day=None):
+    """Check the numbers the agent copied for each product against the database.
+
+    For every product line with a link (the link must already be right: run fix_links first),
+    the item's price, its band and its "terjual 30 hari" figure are compared with the
+    product's latest snapshot; the footer's product count is compared with the snapshot,
+    and its units with today's call log when the report is today's (day = today, WIB).
+    Wrong values are replaced.
+    Ratios (2,2x), per-day paces and the weekly "a → b" figures are not checked.
+    Returns (fixed text, ["what was fixed", ...])."""
+    if not text:
+        return text, []
+    cfg = json.loads((trends.DATA_DIR / "watchlist.json").read_text(encoding="utf-8"))
+    price_min, price_max = cfg.get("price_min"), cfg.get("price_max")
+    trends.PRICE_BANDS = cfg.get("price_bands", trends.PRICE_BANDS) or []
+    bands = [b for b in trends.band_names(price_max) if b] if trends.PRICE_BANDS else []
+    last_day = (trends.con.execute("SELECT MAX(day) FROM snap").fetchone() or [None])[0]
+    lines, fixes = text.split("\n"), []
+
+    def product(url):
+        u = trends.short_url(url.rstrip(").,;"))
+        for pid in reversed(re.findall(r"\d{6,}", u)):
+            row = trends.con.execute(
+                "SELECT price, monthly_sold, url FROM snap WHERE product_id=? AND day<=? "
+                "ORDER BY day DESC LIMIT 1", (pid, last_day)).fetchone()
+            if row and trends.short_url(row[2]) == u:
+                return row
+        return None
+
+    def item_lines(i):
+        """Indexes of the item text a link line belongs to: up to 4 lines above it,
+        stopping at a blank line or another link."""
+        out = []
+        for j in range(i, max(i - 5, -1), -1):
+            if j != i and (not lines[j].strip() or URL.search(lines[j])):
+                break
+            out.append(j)
+        return out
+
+    for i, line in enumerate(lines):
+        urls = URL.findall(line)
+        if len(urls) != 1:
+            continue
+        row = product(urls[0])
+        if not row:
+            continue
+        price, sold, _ = row
+        idx = item_lines(i)
+        name = trends.short_url(urls[0].rstrip(").,;"))
+        for j in idx:  # the first line with "· Rp…" is the item's price line
+            m = ITEM_PRICE.search(lines[j])
+            if not m:
+                continue
+            said = int(m[1].replace(".", "") or 0)
+            # weekly lines ("745 → 946 terjual") may quote another day's price: check their
+            # band only when the price is today's
+            if price and ("→" not in lines[j] or said == int(round(price))):
+                if said != int(round(price)):
+                    lines[j] = lines[j][:m.start(1) - 2] + rp(price) + lines[j][m.end(1):]
+                    fixes.append(f"{name}: harga Rp{m[1]} -> {rp(price)}")
+                right = trends.price_band(price, price_max)
+                in_range = (price_min is None or price >= price_min) and (price_max is None or price <= price_max)
+                if in_range and right:
+                    after = lines[j][m.start(1):]
+                    for b in bands:
+                        hit = re.search(r"(?<=[\s(·])" + re.escape(b) + r"(?=[\s)·]|$)", after)
+                        if hit and b != right:
+                            k = m.start(1) + hit.start()
+                            lines[j] = lines[j][:k] + right + lines[j][k + len(b):]
+                            fixes.append(f"{name}: band {b} -> {right}")
+                            break
+            break
+        if sold is not None:
+            for j in idx:
+                if "→" in lines[j]:
+                    continue
+                m = ITEM_SOLD.search(lines[j])
+                if m and int(m[1].replace(".", "")) != sold:
+                    lines[j] = lines[j][:m.start(1)] + ribuan(sold) + lines[j][m.end(1):]
+                    fixes.append(f"{name}: {m[1]} terjual -> {ribuan(sold)} terjual")
+                    break
+
+    today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=7))).date().isoformat()
+    n_products = trends.con.execute("SELECT COUNT(*) FROM snap WHERE day=?", (last_day,)).fetchone()[0]
+    n_units = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
+    for i, line in enumerate(lines):
+        m = FOOTER.search(line)
+        if not m:
+            continue
+        said_p, said_u = int(m[1].replace(".", "")), int(m[2])
+        if day != today:  # an older report: its units were that day's
+            n_units = said_u
+        if day and last_day and day < last_day:  # ... and its snapshot was an older one
+            n_products = said_p
+        if said_p != n_products or said_u != n_units:
+            lines[i] = line[:m.start()] + f"{ribuan(n_products)} produk · {n_units}/100 unit" + line[m.end(2) + len("/100 unit"):]
+            fixes.append(f"footer: {m[1]} produk · {said_u}/100 unit -> {ribuan(n_products)} produk · {n_units}/100 unit")
+    return "\n".join(lines), fixes
+
+
+def check_report(text, day=None):
+    """Put back wrongly copied links and numbers, and tell the agent what to fix in its reply."""
+    text, link_fixes = fix_links(text)
+    report_fixes(link_fixes)
+    text, number_fixes = fix_numbers(text, day)
+    for f in number_fixes:
+        print(f"# NUMBER FIXED (use the right value in your reply): {f}")
+    return text
+
+
 def read_chat(path):
     """The daily report file: the Telegram report text, optionally after a "=== CHAT ===" line."""
     text = pathlib.Path(path).read_text(encoding="utf-8-sig").strip()
@@ -629,8 +752,7 @@ def read_chat(path):
 
 def build_daily(report_file, day):
     """A PDF of one day's Telegram report (sent on days without the weekly PDF)."""
-    text, fixes = fix_links(read_chat(report_file))
-    report_fixes(fixes)
+    text = check_report(read_chat(report_file), day)
     prefetch_photos(URL.findall(text or ""))
     chat = chat_html(text)
     if not chat:
