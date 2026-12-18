@@ -73,6 +73,12 @@ downloaded first (in parallel, 10 s timeout each) and embedded in the PDF, so th
 browser needs no network; a photo that fails to download is left out.
 Products collected before this was added (15 Dec 2026) have no photo.
 
+TikTok Shop links: since 17 Dec 2026 the web product pages (`shop.tiktok.com/id/pdp/...`,
+also via `shop-id.tokopedia.com`) answer "not currently available in your country or
+region", even from Indonesia. Reports therefore use `https://www.tiktok.com/view/product/<id>`:
+on a phone it opens the TikTok app with the product first in a search list (the search
+words are TikTok's own); on a PC it still does not open.
+
 The agent retypes every link and number from the script output, and sometimes gets a
 digit wrong (17 Dec: a Shopee shop id, so the link opened an empty page). Before the
 PDF is printed, the report is checked against the database:

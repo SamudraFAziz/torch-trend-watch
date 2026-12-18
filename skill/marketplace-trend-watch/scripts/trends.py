@@ -115,11 +115,20 @@ def save(path):
 
 
 def short_url(url):
-    """Shopee product URLs carry the whole title; shopee.co.id/product/<shop>/<item> opens the same page."""
+    """The link shown in reports.
+
+    Shopee product URLs carry the whole title; shopee.co.id/product/<shop>/<item> opens
+    the same page. TikTok Shop: since 17 Dec 2026 shop.tiktok.com/id/pdp/... answers
+    "not currently available in your country or region" (on the web, also via the
+    Tokopedia domain); www.tiktok.com/view/product/<id> opens the TikTok app on a phone,
+    with the product first in the results. It does not open on a PC."""
     import re
     m = re.match(r"https?://(shopee\.[a-z.]+)/.*-i\.(\d+)\.(\d+)", url or "")
     if m:
         return f"https://{m[1]}/product/{m[2]}/{m[3]}"
+    m = re.match(r"https?://(?:shop\.tiktok\.com|www\.tiktok\.com/shop|shop-id\.tokopedia\.com)(?:/[^/?]+)*?/pdp/(?:[^/?]+/)?(\d{12,})", url or "")
+    if m:
+        return f"https://www.tiktok.com/view/product/{m[1]}"
     return (url or "").split("?")[0]
 
 

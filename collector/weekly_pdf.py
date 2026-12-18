@@ -596,7 +596,10 @@ def fix_links(text):
     fixes = []
     for raw in dict.fromkeys(URL.findall(text)):
         url = raw.rstrip(").,;")
-        if url in known or trends.short_url(url) in known:
+        if url in known:
+            continue
+        if trends.short_url(url) in known:  # a long or old-style link (shop.tiktok.com): use the short one
+            fixes.append((url, trends.short_url(url)))
             continue
         right = next((by_id[d] for d in reversed(re.findall(r"\d{6,}", url)) if d in by_id), None)
         if right is None:
