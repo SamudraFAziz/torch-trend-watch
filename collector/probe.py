@@ -7,7 +7,7 @@ Step 2, costs 1 unit per tool (2 units for both):
   probe.py "laptop backpack" --only temu      (1 unit)
 
 Step 2 saves the full answers to data/probe/<tool>.json and prints the field names
-plus the first few products, so we can see what data each marketplace gives.
+plus the first few products (20 per search), so we can see what data each marketplace gives.
 Calls are counted in the same calls table as the daily collection (--usage shows them).
 Nothing is added to the trend report.
 """
@@ -19,7 +19,7 @@ import sys
 import trend_collect as tc
 
 TOOLS = {"temu": "TemuSearchProduct", "alibaba": "AlibabaSearchProduct"}
-AMOUNT = 10  # products per search
+AMOUNT = 20  # products per search: Datapinter accepts only 8 or 20 (same 1 unit)
 PROBE_DIR = tc.DATA_DIR / "probe"
 
 
@@ -37,7 +37,8 @@ def build_args(schema, keyword):
             if "default" in spec:
                 args[name] = spec["default"]
             elif spec.get("enum"):
-                args[name] = spec["enum"][0]
+                # sort by sales when the tool offers it: we want what sells
+                args[name] = "sales" if "sales" in spec["enum"] else spec["enum"][0]
             else:
                 unknown.append(name)
     return args, unknown
