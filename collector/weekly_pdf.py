@@ -30,6 +30,7 @@ import base64
 import concurrent.futures
 import tempfile
 import time
+import urllib.parse
 import urllib.request
 
 PROJECT = pathlib.Path(__file__).resolve().parents[1]
@@ -173,6 +174,12 @@ td .thumb { float: left; width: 11mm; height: 11mm; margin-right: 2mm; }
 
 CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
 URL = re.compile(r"https?://\S+")
+TOKOPEDIA = re.compile(r"https?://(www\.)?tokopedia\.com/search\?")  # PC search link for a TikTok product
+
+
+def toko_link(url):
+    """The small "Tokopedia (PC)" link under a TikTok product in the tables."""
+    return f"<br><a class='muted' href='{e(url)}'>Cari di Tokopedia (PC)</a>" if url else ""
 
 
 def read_narrative(path):
@@ -266,7 +273,7 @@ def thumb(url):
 
 def only_url(lines):
     """The product link of an item/bullet; None when it has none or several (a list of products)."""
-    urls = [u for s in lines for u in URL.findall(s)]
+    urls = [u for s in lines for u in URL.findall(s) if not TOKOPEDIA.match(u)]  # not the PC search link
     return urls[0] if len(urls) == 1 else None
 
 
@@ -276,7 +283,10 @@ def link(line):
     for m in URL.finditer(line):
         url = m.group(0)
         out.append(e(line[pos:m.start()]))
-        shown = potong(re.sub(r"^https?://(www\.)?", "", url), 70)
+        if TOKOPEDIA.match(url):  # show the search words, not the long search URL
+            shown = "cari: " + potong(urllib.parse.unquote_plus(url.split("q=", 1)[-1]), 70)
+        else:
+            shown = potong(re.sub(r"^https?://(www\.)?", "", url), 70)
         out.append(f'<a href="{e(url)}">{e(shown)}</a>')
         pos = m.end()
     out.append(e(line[pos:]))
@@ -457,7 +467,7 @@ def build_html(w, nar):
         for c in cats)
 
     riser_rows = "\n".join(
-        f"<tr><td>{n}</td><td class='pr'>{thumb(r['url'])}<a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a></td>"
+        f"<tr><td>{n}</td><td class='pr'>{thumb(r['url'])}<span><a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a>{toko_link(r.get('tokopedia'))}</span></td>"
         f"<td class='nw'>{e(PLATFORM.get(r['platform'], r['platform']))}</td><td class='n'>{rp(r['price'])}{'<br><span class=muted>' + e(r['band']) + '</span>' if r.get('band') else ''}</td>"
         f"<td class='n'>{angka(r['start'])} → {angka(r['end'])}</td><td class='n up'>+{angka(r['gain'])} ({persen(r['change'])})</td></tr>"
         for n, r in enumerate(w["risers"], 1)) or "<tr><td colspan='6' class='muted'>Belum ada produk dengan kenaikan berarti minggu ini.</td></tr>"
@@ -466,7 +476,7 @@ def build_html(w, nar):
         f"<tr><td><b>{e(kapital(b['keyword'].split()[-1]))}</b></td><td class='n'>{b['results']}</td>"
         f"<td class='n'>{angka(b.get('total_now', 0))}</td>"
         f"<td class='n {cls(b['change'])}'>{persen(b['change']) if b['change'] is not None else '<span class=muted>baru</span>'}</td>"
-        f"<td class='pr'>{thumb(b.get('top_url'))}<a href='{e(b.get('top_url', ''))}'>{e(potong(b.get('top_title'), 60))}</a></td>"
+        f"<td class='pr'>{thumb(b.get('top_url'))}<span><a href='{e(b.get('top_url', ''))}'>{e(potong(b.get('top_title'), 60))}</a>{toko_link(b.get('top_tokopedia'))}</span></td>"
         f"<td class='n'>{rp(b.get('top_price'))}</td><td class='n'>{angka(b.get('top_monthly') or 0)}</td></tr>"
         for b in w["brands"])
     brand_block = f"""<div class="keep"><h3>Pantauan merek</h3>
@@ -587,12 +597,15 @@ def fix_links(text):
     if not text:
         return text, []
     rows = trends.con.execute(
-        "SELECT product_id, url FROM snap WHERE url IS NOT NULL AND day >= date('now', '-30 day')").fetchall()
+        "SELECT platform, product_id, url, title FROM snap WHERE url IS NOT NULL"
+        " AND day >= date('now', '-30 day')").fetchall()
     known, by_id = set(), {}
-    for pid, url in rows:
+    for platform, pid, url, title in rows:
         u = trends.short_url(url)
         known.add(u)
         by_id[str(pid)] = u
+        if platform == "tiktok" and trends.tokopedia_url(title):
+            known.add(trends.tokopedia_url(title))  # the PC search link (corrected by distance only)
     fixes = []
     for raw in dict.fromkeys(URL.findall(text)):
         url = raw.rstrip(").,;")
@@ -601,7 +614,8 @@ def fix_links(text):
         if trends.short_url(url) in known:  # a long or old-style link (shop.tiktok.com): use the short one
             fixes.append((url, trends.short_url(url)))
             continue
-        right = next((by_id[d] for d in reversed(re.findall(r"\d{6,}", url)) if d in by_id), None)
+        right = None if TOKOPEDIA.match(url) else next(
+            (by_id[d] for d in reversed(re.findall(r"\d{6,}", url)) if d in by_id), None)
         if right is None:
             near = sorted((_distance(url, k), k) for k in known if abs(len(k) - len(url)) <= 2)
             if near and near[0][0] <= 2 and (len(near) == 1 or near[1][0] > near[0][0]):

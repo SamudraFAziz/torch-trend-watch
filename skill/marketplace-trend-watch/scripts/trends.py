@@ -132,6 +132,30 @@ def short_url(url):
     return (url or "").split("?")[0]
 
 
+def tokopedia_url(title):
+    """A Tokopedia search for a TikTok Shop product, to open it on a PC.
+
+    TikTok Shop Indonesia products are also listed on Tokopedia (same TikTok product id
+    inside the Tokopedia URL), and Tokopedia pages open on a PC. The direct Tokopedia
+    link needs the shop name and Tokopedia's own id, which Datapinter does not give, so
+    this searches the first 8 words of the title: tested 18 Dec 2026, short titles gave
+    the exact product first, long ones the same seller's product."""
+    import re
+    # drop shop tags in brackets ("[Beli Lokal]", "[COD]") but keep names ("[Claire Bag]")
+    tags = r"beli lokal|bisa cod|cod|ready( stock)?|promo|sale|free ongkir|gratis ongkir|termurah|" \
+           r"best ?seller|official|original|ori|new|baru|terlaris|murah|viral|diskon|flash sale"
+    text = re.sub(r"[\[(【]\s*(" + tags + r")\s*[\])】]", " ", (title or "").lower())
+    words = re.findall(r"[a-z0-9]+", text)[:8]
+    return "https://www.tokopedia.com/search?q=" + "+".join(words) if words else None
+
+
+def links(platform, url, title, product_id=None):
+    """The link text in the script output: the product link, plus a Tokopedia search for TikTok."""
+    out = short_url(url) or product_id or ""
+    toko = tokopedia_url(title) if platform == "tiktok" else None
+    return f"{out} | Tokopedia (PC): {toko}" if toko else out
+
+
 def accel_signal(series, today, window=7):
     """Acceleration from the rolling 30-day sales figure (monthly_sold).
 
@@ -245,7 +269,7 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
         inr = c["price"] is not None and (price_min is None or c["price"] >= price_min) \
             and (price_max is None or c["price"] <= price_max)
         band = f" [{price_band(c['price'], price_max)}]" if inr and price_band(c["price"], price_max) else ""
-        label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price}{band} | {short_url(c['url']) or key[1]}"
+        label = f"[{key[0]}/{c['country']}] {(c['title'] or '')[:90]} @ Rp{price}{band} | {links(key[0], c['url'], c['title'], key[1])}"
         if key in prev:
             hit = accel_signal(hist.get(key, []), today)
             if hit:
@@ -342,7 +366,7 @@ def brand_watch(brand_keywords, cur, hits, hist, today, per_brand=3):
             hit = accel_signal(hist.get(k, []), today)
             trend = f"  RISING {hit[1].split(';')[0].strip()}" if hit else ""
             print(f"- {c['monthly'] or 0:,} sold/30d{trend}  [{k[0]}] {(c['title'] or '')[:80]} "
-                  f"@ Rp{price} | {short_url(c['url']) or k[1]}")
+                  f"@ Rp{price} | {links(k[0], c['url'], c['title'], k[1])}")
 
 
 def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
@@ -403,7 +427,8 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
         if k in brand_keywords:
             top_item = max(pb[k].values(), key=lambda v: v[0])
             row.update(total_now=sum(v[0] for v in pb[k].values()), top_title=top_item[2],
-                       top_price=top_item[1], top_monthly=top_item[0], top_url=short_url(top_item[3]))
+                       top_price=top_item[1], top_monthly=top_item[0], top_url=short_url(top_item[3]),
+                       top_tokopedia=tokopedia_url(top_item[2]) if "tiktok" in short_url(top_item[3]) else None)
             brands.append(row)
         elif a > 0:
             cats.append(row)
@@ -421,7 +446,8 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
         if diff >= 30:
             risers.append({"platform": p, "title": title or "", "price": price, "band": price_band(price, price_max),
                            "start": old[(p, i)],
-                           "end": m, "gain": diff, "change": diff / old[(p, i)], "url": short_url(url) or i})
+                           "end": m, "gain": diff, "change": diff / old[(p, i)], "url": short_url(url) or i,
+                           "tokopedia": tokopedia_url(title) if p == "tiktok" else None})
     risers.sort(key=lambda r: r["gain"], reverse=True)
     return {"base": base, "today": today,
             "days": (dt.date.fromisoformat(today) - dt.date.fromisoformat(base)).days,
@@ -458,7 +484,8 @@ def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
             continue
         print(f"- {r['start']:,} -> {r['end']:,} sold/30d (+{r['gain']:,}, {r['change']:+.1%})  "
               f"[{r['platform']}] {r['title'][:80]} @ Rp{r['price']:,.0f}"
-              f"{' [' + r['band'] + ']' if r.get('band') else ''} | {r['url']}")
+              f"{' [' + r['band'] + ']' if r.get('band') else ''} | {r['url']}"
+              f"{' | Tokopedia (PC): ' + r['tokopedia'] if r.get('tokopedia') else ''}")
     return w
 
 

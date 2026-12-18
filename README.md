@@ -77,7 +77,12 @@ TikTok Shop links: since 17 Dec 2026 the web product pages (`shop.tiktok.com/id/
 also via `shop-id.tokopedia.com`) answer "not currently available in your country or
 region", even from Indonesia. Reports therefore use `https://www.tiktok.com/view/product/<id>`:
 on a phone it opens the TikTok app with the product first in a search list (the search
-words are TikTok's own); on a PC it still does not open.
+words are TikTok's own); on a PC it still does not open. For the PC, every TikTok
+product also gets a Tokopedia search link (TikTok Shop products are listed on Tokopedia,
+whose pages open on a PC): the first 8 words of the title, shop tags like "[Beli Lokal]"
+left out. Short titles find the exact product first; long ones the same seller's product.
+The script prints it as "Tokopedia (PC): <url>", the Telegram message has it on a
+"💻 Tokopedia (PC)" line, and the PDF shows it under the TikTok link and in the weekly tables.
 
 The agent retypes every link and number from the script output, and sometimes gets a
 digit wrong (17 Dec: a Shopee shop id, so the link opened an empty page). Before the

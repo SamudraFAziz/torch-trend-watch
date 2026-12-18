@@ -42,6 +42,10 @@ Copy every digit of a link from the script output; one changed digit opens an em
 page. The PDF command checks links, prices, bands, "terjual 30 hari" and the footer:
 for each "# LINK FIXED" or "# NUMBER FIXED ... wrong -> right" line it prints, use the
 right value in your Telegram reply.
+TikTok products have a second link in the script output, "Tokopedia (PC): <url>"
+(TikTok's own link only opens on a phone). Put it on its own line right under the
+item's 🔗 line: "💻 Tokopedia (PC): <url>", copied exactly. Shopee and Lazada items
+have no such line.
 
 Use exactly this layout (one fact per line, blank line between items):
 
@@ -62,6 +66,12 @@ Use exactly this layout (one fact per line, blank line between items):
    🎯 Torch: <angle, max ~8 words>
    🔗 https://shopee.co.id/product/1681557764/51451822096
 
+2. <a TikTok product>
+   TikTok Shop · Rp158.000 · 100-200rb
+   (📈 💡 🎯 lines as above)
+   🔗 https://www.tiktok.com/view/product/1737890939397965017
+   💻 Tokopedia (PC): https://www.tokopedia.com/search?q=torch+mira+sling+bag+wanita+nylon+crinkle+tas
+
 🆕 BARU DI HASIL PENCARIAN
 (same item layout; 📈 line = "<n> terjual 30 hari terakhir")
 
@@ -71,6 +81,7 @@ Use exactly this layout (one fact per line, blank line between items):
 📡 SINYAL TREN (di luar Rp50rb–1,5jt)
 • <short name> · Rp17.200 · 2,4x → <what category is rising, max ~8 words>
   🔗 <url>
+  (TikTok: also "💻 Tokopedia (PC): <url>" on the next line)
 (one compact item per line, max 4; from "Outside price range")
 
 🏷️ PANTAUAN MEREK
@@ -87,6 +98,7 @@ script says RISING; write "(tidak ada hasil)" if a brand had no results)
 • Kenaikan terbesar minggu ini:
   1. <short name> · Rp92.500 (<100rb) · 745 → 946 terjual/30 hari (+27%)
      🔗 <url>
+     (TikTok: also "💻 Tokopedia (PC): <url>" on the next line)
   (max 3, from "Biggest 30-day sales gains this week")
 • 💬 <1-2 sentences: what the week means for Torch>
 
