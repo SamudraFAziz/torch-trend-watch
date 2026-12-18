@@ -3,3 +3,4 @@ data/last_collect.json
 __pycache__/
 *.pyc
 data/reports/
+data/probe/
