@@ -462,8 +462,10 @@ def build_html(w, nar):
     cat_rows = "\n".join(
         f"<tr><td>{e(kapital(c['keyword']))}</td><td class='n'>{angka(c['start'])}</td><td class='n'>{angka(c['end'])}</td>"
         f"<td class='n {cls(c['change'])}'>{persen(c['change'])}</td><td class='n'>{c['products']}</td>"
-        f"<td class='n'>{rp(c['price_median'])}</td>"
-        f"<td class='n'>{rp(c['price_p25'])} - {angka(c['price_p75']) if c['price_p75'] else '-'}</td></tr>"
+        + (f"<td class='n'>{rp(c['price_median'])}</td>"
+           f"<td class='n'>{rp(c['price_p25'])} - {angka(c['price_p75'])}</td></tr>"
+           if c['price_median'] is not None else
+           f"<td class='n muted' colspan='2'>tidak ada produk di rentang harga</td></tr>")
         for c in cats)
 
     riser_rows = "\n".join(
@@ -793,10 +795,30 @@ gunakan sebagai sinyal, bukan angka pasti. Laporan mingguan lengkap dikirim seti
     return to_pdf(html_text, REPORTS / f"Laporan_Harian_Tren_Marketplace_{day}.pdf")
 
 
+def narrative_from_cron(cron_file):
+    """Turn the agent's Telegram report saved in a Hermes cron output file
+    (~/.hermes/cron/output/<job>/<time>.md, section "## Response") into a narrative file,
+    so the weekly PDF can be rebuilt with the report when the agent's own PDF step failed."""
+    text = pathlib.Path(cron_file).read_text(encoding="utf-8-sig")
+    m = re.search(r"^## Response[ \t]*\r?\n", text, re.M)
+    if not m:
+        raise SystemExit(f"no '## Response' section in {cron_file}")
+    lines = [ln for ln in text[m.end():].strip().splitlines()
+             if not ln.startswith("MEDIA:") and "Laporan lengkap mingguan (PDF)" not in ln]
+    day = trends.con.execute("SELECT MAX(day) FROM snap").fetchone()[0]
+    REPORTS.mkdir(exist_ok=True)
+    out = REPORTS / f"narasi-{day}.txt"
+    out.write_text("=== CHAT ===\n" + "\n".join(lines).strip() + "\n", encoding="utf-8")
+    return out
+
+
 if __name__ == "__main__":
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if len(sys.argv) > 1 and sys.argv[1] == "--daily":
+    if len(sys.argv) > 2 and sys.argv[1] == "--from-cron":
+        # weekly_pdf.py --from-cron <cron output .md>: rebuild with the Telegram report in it
+        print(build(narrative_from_cron(sys.argv[2])))
+    elif len(sys.argv) > 1 and sys.argv[1] == "--daily":
         # weekly_pdf.py --daily <report file> <YYYY-MM-DD>
         print(build_daily(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else datetime.date.today().isoformat()))
     else:
