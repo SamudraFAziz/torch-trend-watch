@@ -633,8 +633,11 @@ def report_fixes(fixes):
         print(f"# LINK FIXED (use the right link in your reply): {wrong} -> {right}")
 
 
-def rp(n):
-    """121790 -> Rp121.790 (Indonesian format, as in the report)."""
+def rp_chat(n):
+    """121790 -> Rp121.790 (as written in the Telegram report).
+
+    Not named rp: that is the PDF's own formatter above (handles missing prices, "Rp 121.790").
+    Reusing the name on 17 Dec replaced it and broke the weekly PDF on 21 Dec."""
     return "Rp" + f"{int(round(n)):,}".replace(",", ".")
 
 
@@ -705,8 +708,8 @@ def fix_numbers(text, day=None):
             # band only when the price is today's
             if price and ("→" not in lines[j] or said == int(round(price))):
                 if said != int(round(price)):
-                    lines[j] = lines[j][:m.start(1) - 2] + rp(price) + lines[j][m.end(1):]
-                    fixes.append(f"{name}: harga Rp{m[1]} -> {rp(price)}")
+                    lines[j] = lines[j][:m.start(1) - 2] + rp_chat(price) + lines[j][m.end(1):]
+                    fixes.append(f"{name}: harga Rp{m[1]} -> {rp_chat(price)}")
                 right = trends.price_band(price, price_max)
                 in_range = (price_min is None or price >= price_min) and (price_max is None or price <= price_max)
                 if in_range and right:
