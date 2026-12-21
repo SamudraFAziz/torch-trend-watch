@@ -200,9 +200,14 @@ Rules:
 - Prices under about Rp5.000 are usually the cheapest variant; add "(harga varian
   termurah)" after the price.
 - Context for 🎯 Torch: Torch (torch.id) is a Bandung travel-gear brand making
-  nylon bags, pouches and Haji/Umroh gear (mostly Rp100k-500k). Say whether Torch
-  could make a better/sturdier version, and if the seller is Torch itself or a
-  known competitor (Eiger, Bodypack, Exsport, Arei, Consina...), say so.
+  nylon bags, pouches and Haji/Umroh gear (mostly Rp100k-500k). Give each item its
+  own concrete angle, taken from that product: its price vs Torch's range (e.g.
+  "versi Rp150rb dengan bahan nylon"), a size/capacity, a feature or use (laptop
+  slot, anti-air, lipat, umroh kit), a buyer group (pelajar, jamaah, pekerja), a
+  bundle or packaging idea, or "pantau saja" when it doesn't fit Torch. Do not use
+  "lebih kokoh/kuat/awet" or "uji versi ..." on more than one item per report, and
+  no two 🎯 lines may say the same thing. If the seller is Torch itself or a known
+  competitor (Eiger, Bodypack, Exsport, Arei, Consina...), say so.
 - Footer: number of products in the snapshot (the script's "Snapshot <day>: N
   products" line, not the number of items you listed), "Datapinter units used
   today" from the script, and any collection errors (e.g. a platform/keyword with

@@ -160,7 +160,8 @@ td a { color: #175f5b; text-decoration: none; }
                  padding: 0 1.4mm; margin-right: 1.5mm; }
 .prod .meta { color: #666; margin-bottom: 1mm; }
 .prod .torch { background: #f3f7e4; border-radius: 1mm; padding: .6mm 1.5mm; margin: .6mm 0; }
-.prod a, .bul a { color: #175f5b; text-decoration: none; word-break: break-all; font-size: 7.8pt; }
+/* break long links at a "/" (the <wbr> after it) or between words, not inside a product id */
+.prod a, .bul a { color: #175f5b; text-decoration: none; overflow-wrap: anywhere; font-size: 7.8pt; }
 .paren { color: #888; font-style: italic; font-size: 9pt; }
 .chat-foot { color: #888; font-size: 8pt; margin-top: 5mm; }
 .break { break-before: page; }
@@ -284,10 +285,10 @@ def link(line):
         url = m.group(0)
         out.append(e(line[pos:m.start()]))
         if TOKOPEDIA.match(url):  # show the search words, not the long search URL
-            shown = "cari: " + potong(urllib.parse.unquote_plus(url.split("q=", 1)[-1]), 70)
+            shown = e("cari: " + potong(urllib.parse.unquote_plus(url.split("q=", 1)[-1]), 70))
         else:
-            shown = potong(re.sub(r"^https?://(www\.)?", "", url), 70)
-        out.append(f'<a href="{e(url)}">{e(shown)}</a>')
+            shown = e(potong(re.sub(r"^https?://(www\.)?", "", url), 70)).replace("/", "/<wbr>")
+        out.append(f'<a href="{e(url)}">{shown}</a>')
         pos = m.end()
     out.append(e(line[pos:]))
     return "".join(out)
@@ -353,7 +354,7 @@ def bullet_html(lines):
     return f'<li class="wi">{img}<div>{body}</div></li>' if img else f"<li>{body}</li>"
 
 
-def chat_html(text):
+def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk lengkap"):
     """The Telegram report rendered in the PDF's style; '' when there is no text."""
     blocks = chat_blocks(text or "")
     if not blocks:
@@ -379,7 +380,7 @@ def chat_html(text):
         in_summary = False
         if kind == "title":
             out.append(f'<div class="chat-title">{e(lines[0])}</div>'
-                       f'<div class="chat-sub">Laporan harian yang dikirim ke Telegram, dalam bentuk lengkap</div>')
+                       f'<div class="chat-sub">{e(sub)}</div>')
         elif kind == "warn":
             out.append(f'<div class="warn">{e(lines[0])}</div>')
         elif kind == "heading" and lines[0].startswith("🔑"):
@@ -490,7 +491,7 @@ def build_html(w, nar):
     insights = nar.get("insights") or auto_insights(w)
     tindak = nar.get("tindak_lanjut") or []
     tindak_block = f"<div class='keep'><h2>Catatan dan Fokus Tindak Lanjut</h2>\n{cards_html(tindak)}</div>" if tindak else ""
-    chat = chat_html(nar.get("chat"))
+    chat = chat_html(nar.get("chat"), "Laporan mingguan yang dikirim ke Telegram, dalam bentuk lengkap")
 
     return f"""<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Tren Marketplace</title>
 <style>{CSS}</style></head><body>
