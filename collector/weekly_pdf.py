@@ -807,7 +807,7 @@ def narrative_from_cron(cron_file):
              if not ln.startswith("MEDIA:") and "Laporan lengkap mingguan (PDF)" not in ln]
     day = trends.con.execute("SELECT MAX(day) FROM snap").fetchone()[0]
     REPORTS.mkdir(exist_ok=True)
-    out = REPORTS / f"narasi-{day}.txt"
+    out = REPORTS / f"narasi-{day}-cron.txt"  # not narasi-<day>.txt: that one is the agent's
     out.write_text("=== CHAT ===\n" + "\n".join(lines).strip() + "\n", encoding="utf-8")
     return out
 

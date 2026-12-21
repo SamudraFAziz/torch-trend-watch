@@ -395,6 +395,9 @@ def weekly_pdf_step(day):
         print(f"\n# WEEKLY PDF: failed ({ex}); send the text report only")
         return
     narrative = weekly_pdf.REPORTS / f"narasi-{day}.txt"
+    # A file left by an earlier run that day blocks the agent: its write tool refuses to
+    # overwrite a file it hasn't read (21 Dec), so the PDF went out without the report.
+    narrative.unlink(missing_ok=True)
     print(f"\n# WEEKLY PDF (data only, already built): {pdf}")
     print(f"# WEEKLY PDF narrative file to write: {narrative}")
     print(f'# WEEKLY PDF rebuild command: "{sys.executable}" "{pathlib.Path(weekly_pdf.__file__)}" "{narrative}"')
@@ -410,6 +413,7 @@ def daily_pdf_step():
         datetime.datetime.now(WIB).date().isoformat()
     report_file = weekly_pdf.REPORTS / f"harian-{day}.txt"
     weekly_pdf.REPORTS.mkdir(exist_ok=True)
+    report_file.unlink(missing_ok=True)  # see weekly_pdf_step: the agent can't overwrite it
     print(f"\n# DAILY PDF report file to write: {report_file}")
     print(f'# DAILY PDF build command: "{sys.executable}" "{pathlib.Path(weekly_pdf.__file__)}" '
           f'--daily "{report_file}" {day}')
