@@ -70,7 +70,7 @@ Use exactly this layout (one fact per line, blank line between items):
    TikTok Shop · Rp158.000 · 100-200rb
    (📈 💡 🎯 lines as above)
    🔗 https://www.tiktok.com/view/product/1737890939397965017
-   💻 Tokopedia (PC): https://www.tokopedia.com/search?q=torch+mira+sling+bag+wanita+nylon+crinkle+tas
+   💻 Tokopedia (PC): https://shop-id.tokopedia.com/pdp/1737890939397965017
 
 🆕 BARU DI HASIL PENCARIAN
 (same item layout; 📈 line = "<n> terjual 30 hari terakhir")
