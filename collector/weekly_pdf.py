@@ -182,6 +182,7 @@ td .qr img { width: 14mm; height: 14mm; }
 CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
 URL = re.compile(r"https?://\S+")
 TOKOPEDIA = re.compile(r"https?://(www\.)?tokopedia\.com/search\?")  # PC search link for a TikTok product
+TOKO_PDP = re.compile(r"https?://shop-id\.tokopedia\.com/pdp/")  # PC product link for a TikTok product
 
 
 def toko_link(url):
@@ -297,7 +298,7 @@ def qr(url):
 
 def only_url(lines):
     """The product link of an item/bullet; None when it has none or several (a list of products)."""
-    urls = [u for s in lines for u in URL.findall(s) if not TOKOPEDIA.match(u)]  # not the PC search link
+    urls = [u for s in lines for u in URL.findall(s) if not (TOKOPEDIA.match(u) or TOKO_PDP.match(u))]  # not the PC link
     return urls[0] if len(urls) == 1 else None
 
 
@@ -634,6 +635,8 @@ def fix_links(text):
         by_id[str(pid)] = u
         if platform == "tiktok" and trends.tokopedia_url(title):
             known.add(trends.tokopedia_url(title))  # the PC search link (corrected by distance only)
+        if platform == "tiktok":
+            known.add(trends.pc_url(url, title))  # the PC product link (shop-id.tokopedia.com/pdp/<id>)
     fixes = []
     for raw in dict.fromkeys(URL.findall(text)):
         url = raw.rstrip(").,;")

@@ -149,10 +149,22 @@ def tokopedia_url(title):
     return "https://www.tokopedia.com/search?q=" + "+".join(words) if words else None
 
 
+def pc_url(url, title):
+    """The PC link for a TikTok product: the Tokopedia product page, by TikTok product id.
+
+    https://shop-id.tokopedia.com/pdp/<id> opened on a PC without a puzzle on 21 Dec 2026
+    and redirects to the right product page; on 17 and 20 Dec this domain answered "not
+    available in your region", so this is a trial. Falls back to the Tokopedia search
+    when the URL has no product id. The PDF tables keep the search link as a backup."""
+    import re
+    m = re.search(r"/(?:pdp|view/product)/(?:[^/?]+/)?(\d{12,})", short_url(url) or "")
+    return f"https://shop-id.tokopedia.com/pdp/{m[1]}" if m else tokopedia_url(title)
+
+
 def links(platform, url, title, product_id=None):
-    """The link text in the script output: the product link, plus a Tokopedia search for TikTok."""
+    """The link text in the script output: the product link, plus a PC link for TikTok."""
     out = short_url(url) or product_id or ""
-    toko = tokopedia_url(title) if platform == "tiktok" else None
+    toko = pc_url(url, title) if platform == "tiktok" else None
     return f"{out} | Tokopedia (PC): {toko}" if toko else out
 
 
@@ -485,7 +497,7 @@ def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
         print(f"- {r['start']:,} -> {r['end']:,} sold/30d (+{r['gain']:,}, {r['change']:+.1%})  "
               f"[{r['platform']}] {r['title'][:80]} @ Rp{r['price']:,.0f}"
               f"{' [' + r['band'] + ']' if r.get('band') else ''} | {r['url']}"
-              f"{' | Tokopedia (PC): ' + r['tokopedia'] if r.get('tokopedia') else ''}")
+              f"{' | Tokopedia (PC): ' + pc_url(r['url'], r['title']) if r['platform'] == 'tiktok' else ''}")
     return w
 
 
