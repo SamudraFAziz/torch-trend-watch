@@ -88,6 +88,12 @@ Tried and dropped (22 Dec 2026): `https://shop-id.tokopedia.com/pdp/<id>` as the
 It opened for us only after "Request blocked" and a refresh, and for another viewer it
 answered "not available in your country", even after the puzzle.
 
+QR codes (trial since 22 Dec 2026): in the PDF every TikTok product (daily items,
+SINYAL TREN, weekly tables) has a QR code of its `tiktok.com/view/product/<id>` link,
+so a reader on a PC scans it with a phone and the TikTok app opens the exact product.
+Needs the `segno` package in the collector's Python (`python -m pip install segno`);
+without it the PDF is made without QR codes. To undo, revert the QR commit.
+
 The agent retypes every link and number from the script output, and sometimes gets a
 digit wrong (17 Dec: a Shopee shop id, so the link opened an empty page). Before the
 PDF is printed, the report is checked against the database:
