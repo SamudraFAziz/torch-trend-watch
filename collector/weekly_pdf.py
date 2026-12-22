@@ -171,12 +171,6 @@ td a { color: #175f5b; text-decoration: none; }
 .bul .thumb { width: 11mm; height: 11mm; }
 td.pr { display: flow-root; }
 td .thumb { float: left; width: 11mm; height: 11mm; margin-right: 2mm; }
-/* QR code for a TikTok product: scan with a phone, the TikTok app opens the product */
-.qr { flex: 0 0 auto; text-align: center; color: #888; font-size: 6.5pt; line-height: 1.2; }
-.qr img { display: block; margin: 0 auto .5mm; width: 19mm; height: 19mm; }
-.bul .qr img { width: 15mm; height: 15mm; }
-td .qr { float: right; margin-left: 2mm; }
-td .qr img { width: 14mm; height: 14mm; }
 """
 
 CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
@@ -279,23 +273,6 @@ def thumb(url):
     return f'<img class="thumb" src="{data}">' if data else ""
 
 
-TIKTOK = re.compile(r"https?://(www\.)?tiktok\.com/view/product/\d+")
-
-
-def qr(url):
-    """A QR code for a TikTok product link, to scan with a phone (the web page often does not
-    open on a PC: "not available in your country", 22 Dec 2026). Nothing for other links, or
-    when the segno package is missing (pip install segno)."""
-    if not url or not TIKTOK.match(url):
-        return ""
-    try:
-        import segno
-    except ImportError:
-        return ""
-    data = segno.make(url, error="m").svg_data_uri(scale=4, border=2)
-    return f'<div class="qr"><img src="{data}">scan di HP</div>'
-
-
 def only_url(lines):
     """The product link of an item/bullet; None when it has none or several (a list of products)."""
     urls = [u for s in lines for u in URL.findall(s) if not (TOKOPEDIA.match(u) or TOKO_PDP.match(u))]  # not the PC link
@@ -367,17 +344,15 @@ def item_html(lines):
             rows.append(f'<div class="torch">{link(s)}</div>')
         else:
             rows.append(f"<div>{link(s)}</div>")
-    url = only_url(lines)
-    img, code = thumb(url), qr(url)
+    img = thumb(only_url(lines))
     body = f'{head}{"".join(rows)}'
-    return f'<div class="prod wi">{img}<div>{body}</div>{code}</div>' if img or code else f'<div class="prod">{body}</div>'
+    return f'<div class="prod wi">{img}<div>{body}</div></div>' if img else f'<div class="prod">{body}</div>'
 
 
 def bullet_html(lines):
     body = label(lines[0]) + "".join(f'<div class="sub">{link(x)}</div>' for x in lines[1:])
-    url = only_url(lines)
-    img, code = thumb(url), qr(url)
-    return f'<li class="wi">{img}<div>{body}</div>{code}</li>' if img or code else f"<li>{body}</li>"
+    img = thumb(only_url(lines))
+    return f'<li class="wi">{img}<div>{body}</div></li>' if img else f"<li>{body}</li>"
 
 
 def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk lengkap"):
@@ -496,7 +471,7 @@ def build_html(w, nar):
         for c in cats)
 
     riser_rows = "\n".join(
-        f"<tr><td>{n}</td><td class='pr'>{qr(r['url'])}{thumb(r['url'])}<span><a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a>{toko_link(r.get('tokopedia'))}</span></td>"
+        f"<tr><td>{n}</td><td class='pr'>{thumb(r['url'])}<span><a href='{e(r['url'])}'>{e(potong(r['title'], 75))}</a>{toko_link(r.get('tokopedia'))}</span></td>"
         f"<td class='nw'>{e(PLATFORM.get(r['platform'], r['platform']))}</td><td class='n'>{rp(r['price'])}{'<br><span class=muted>' + e(r['band']) + '</span>' if r.get('band') else ''}</td>"
         f"<td class='n'>{angka(r['start'])} → {angka(r['end'])}</td><td class='n up'>+{angka(r['gain'])} ({persen(r['change'])})</td></tr>"
         for n, r in enumerate(w["risers"], 1)) or "<tr><td colspan='6' class='muted'>Belum ada produk dengan kenaikan berarti minggu ini.</td></tr>"
@@ -505,7 +480,7 @@ def build_html(w, nar):
         f"<tr><td><b>{e(kapital(b['keyword'].split()[-1]))}</b></td><td class='n'>{b['results']}</td>"
         f"<td class='n'>{angka(b.get('total_now', 0))}</td>"
         f"<td class='n {cls(b['change'])}'>{persen(b['change']) if b['change'] is not None else '<span class=muted>baru</span>'}</td>"
-        f"<td class='pr'>{qr(b.get('top_url'))}{thumb(b.get('top_url'))}<span><a href='{e(b.get('top_url', ''))}'>{e(potong(b.get('top_title'), 60))}</a>{toko_link(b.get('top_tokopedia'))}</span></td>"
+        f"<td class='pr'>{thumb(b.get('top_url'))}<span><a href='{e(b.get('top_url', ''))}'>{e(potong(b.get('top_title'), 60))}</a>{toko_link(b.get('top_tokopedia'))}</span></td>"
         f"<td class='n'>{rp(b.get('top_price'))}</td><td class='n'>{angka(b.get('top_monthly') or 0)}</td></tr>"
         for b in w["brands"])
     brand_block = f"""<div class="keep"><h3>Pantauan merek</h3>
