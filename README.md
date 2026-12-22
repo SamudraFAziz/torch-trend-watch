@@ -81,13 +81,12 @@ words are TikTok's own); on a PC it still does not open. For the PC, every TikTo
 product also gets a Tokopedia search link (TikTok Shop products are listed on Tokopedia,
 whose pages open on a PC): the first 8 words of the title, shop tags like "[Beli Lokal]"
 left out. Short titles find the exact product first; long ones the same seller's product.
-The PDF shows it under the TikTok link in the weekly tables.
+The script prints it as "Tokopedia (PC): <url>", the Telegram message has it on a
+"💻 Tokopedia (PC)" line, and the PDF shows it under the TikTok link and in the weekly tables.
 
-Trial since 22 Dec 2026: `https://shop-id.tokopedia.com/pdp/<id>` opened on a PC on
-21 Dec without a puzzle, so the script now prints that as the PC link ("Tokopedia (PC):
-<url>", the "💻 Tokopedia (PC)" line in Telegram) and falls back to the search link when
-there is no product id. The search link stays in the PDF tables as a backup. If the
-region error comes back, revert `pc_url` in `trends.py` to the search link.
+Tried and dropped (22 Dec 2026): `https://shop-id.tokopedia.com/pdp/<id>` as the PC link.
+It opened for us only after "Request blocked" and a refresh, and for another viewer it
+answered "not available in your country", even after the puzzle.
 
 The agent retypes every link and number from the script output, and sometimes gets a
 digit wrong (17 Dec: a Shopee shop id, so the link opened an empty page). Before the

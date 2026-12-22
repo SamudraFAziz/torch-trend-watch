@@ -45,9 +45,7 @@ right value in your Telegram reply.
 TikTok products have a second link in the script output, "Tokopedia (PC): <url>"
 (TikTok's own link only opens on a phone). Put it on its own line right under the
 item's 🔗 line: "💻 Tokopedia (PC): <url>", copied exactly. Shopee and Lazada items
-have no such line. The Tokopedia page often answers "Request blocked" on the first
-visit and opens after a refresh, so a message with any 💻 line ends with the
-refresh note shown in the layout, just above the "—" footer.
+have no such line.
 
 Use exactly this layout (one fact per line, blank line between items):
 
@@ -72,7 +70,7 @@ Use exactly this layout (one fact per line, blank line between items):
    TikTok Shop · Rp158.000 · 100-200rb
    (📈 💡 🎯 lines as above)
    🔗 https://www.tiktok.com/view/product/1737890939397965017
-   💻 Tokopedia (PC): https://shop-id.tokopedia.com/pdp/1737890939397965017
+   💻 Tokopedia (PC): https://www.tokopedia.com/search?q=torch+mira+sling+bag+wanita+nylon+crinkle+tas
 
 🆕 BARU DI HASIL PENCARIAN
 (same item layout; 📈 line = "<n> terjual 30 hari terakhir")
@@ -103,9 +101,6 @@ script says RISING; write "(tidak ada hasil)" if a brand had no results)
      (TikTok: also "💻 Tokopedia (PC): <url>" on the next line)
   (max 3, from "Biggest 30-day sales gains this week")
 • 💬 <1-2 sentences: what the week means for Torch>
-
-(💻 Link Tokopedia kadang tertahan "Request blocked": tunggu beberapa detik lalu refresh.)
-(this line exactly, only when the message has at least one 💻 line)
 
 —
 <n> produk · <n>/100 unit Datapinter · <errors or "tanpa error">
