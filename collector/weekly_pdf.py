@@ -165,12 +165,12 @@ td a { color: #175f5b; text-decoration: none; }
 .paren { color: #888; font-style: italic; font-size: 9pt; }
 .chat-foot { color: #888; font-size: 8pt; margin-top: 5mm; }
 .break { break-before: page; }
-.thumb { flex: 0 0 auto; width: 16mm; height: 16mm; object-fit: cover; border-radius: 1mm; background: #f1f3f4; }
+.thumb { flex: 0 0 auto; width: 32mm; height: 32mm; object-fit: cover; border-radius: 1mm; background: #f1f3f4; }
 .wi { display: flex; gap: 2.5mm; } .wi > div { flex: 1; min-width: 0; }
 .bul li.wi { list-style: none; margin-left: -5mm; }
-.bul .thumb { width: 11mm; height: 11mm; }
+.bul .thumb { width: 22mm; height: 22mm; }
 td.pr { display: flow-root; }
-td .thumb { float: left; width: 11mm; height: 11mm; margin-right: 2mm; }
+td .thumb { float: left; width: 16mm; height: 16mm; margin-right: 2mm; }
 """
 
 CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
