@@ -36,6 +36,8 @@ if "image" not in [r[1] for r in con.execute("PRAGMA table_info(snap)")]:
 con.execute("""CREATE TABLE IF NOT EXISTS seen(
   day TEXT, platform TEXT, keyword TEXT, product_id TEXT, rank INTEGER,
   PRIMARY KEY(day, platform, keyword, product_id))""")
+# the www.tokopedia.com page of a TikTok product (url NULL: searched, not found)
+con.execute("CREATE TABLE IF NOT EXISTS toko(product_id TEXT PRIMARY KEY, url TEXT, day TEXT)")
 
 
 def num(v):
@@ -137,8 +139,8 @@ def tokopedia_url(title):
 
     TikTok Shop Indonesia products are also listed on Tokopedia (same TikTok product id
     inside the Tokopedia URL), and Tokopedia pages open on a PC. The direct Tokopedia
-    link needs the shop name and Tokopedia's own id, which Datapinter does not give, so
-    this searches the first 8 words of the title: tested 18 Dec 2026, short titles gave
+    link needs the shop name, so the collector has to find it (see pc_url); for products it
+    did not find, this searches the first 8 words of the title: tested 18 Dec 2026, short titles gave
     the exact product first, long ones the same seller's product."""
     import re
     # drop shop tags in brackets ("[Beli Lokal]", "[COD]") but keep names ("[Claire Bag]")
@@ -150,15 +152,56 @@ def tokopedia_url(title):
 
 
 def pc_url(url, title):
-    """The PC link for a TikTok product: the Tokopedia product page, by TikTok product id.
-
-    https://shop-id.tokopedia.com/pdp/<id> opened on a PC without a puzzle on 21 Dec 2026
-    and redirects to the right product page; on 17 and 20 Dec this domain answered "not
-    available in your region", so this is a trial. Falls back to the Tokopedia search
-    when the URL has no product id. The PDF tables keep the search link as a backup."""
-    import re
+    """The PC link for a TikTok product: its page on www.tokopedia.com if the collector
+    found it (table toko, see toko_match), else the Tokopedia search."""
     m = re.search(r"/(?:pdp|view/product)/(?:[^/?]+/)?(\d{12,})", short_url(url) or "")
-    return f"https://shop-id.tokopedia.com/pdp/{m[1]}" if m else tokopedia_url(title)
+    row = m and con.execute("SELECT url FROM toko WHERE product_id=?", (m[1],)).fetchone()
+    return row[0] if row and row[0] else tokopedia_url(title)
+
+
+def toko_match(product_id, title, items):
+    """The Tokopedia page of a TikTok product among Tokopedia search results, or None.
+
+    items: [(name, url), ...], best first. Tokopedia links end in an id made from the TikTok
+    one (seen 22 Dec 2026): the TikTok id plus a small multiple of 65536 is the same product.
+    A larger multiple only hints at the same seller (the last 16 bits are equal), so then the
+    result's name must also start with the whole TikTok title (Tokopedia adds the variant)."""
+    def words(text):
+        return re.findall(r"[a-z0-9]+", (text or "").lower())
+
+    want, second = words(title), None
+    for name, url in items:
+        url = (url or "").split("?")[0]
+        if not re.match(r"https://www\.tokopedia\.com/[^/]+/[^/]+$", url):
+            continue
+        for found in re.findall(r"(?<!\d)1[67]\d{17}(?!\d)", url):
+            steps, rest = divmod(int(found) - int(product_id), 65536)
+            if rest == 0 and abs(steps) <= 1000:
+                return url
+            if rest == 0 and second is None and len(want) >= 4 and words(name)[:len(want)] == want:
+                second = url
+    return second
+
+
+def toko_wanted(text, limit):
+    """The TikTok products in a report text that still need a Tokopedia search: [(id, title)].
+
+    A found link is kept 30 days, a product that was not found is tried again after 7."""
+    out = []
+    for pid in dict.fromkeys(re.findall(r"tiktok\.com/view/product/(\d{12,})", text)):
+        if con.execute("SELECT 1 FROM toko WHERE product_id=? AND day >= "
+                       "date('now', CASE WHEN url IS NULL THEN '-7 day' ELSE '-30 day' END)", (pid,)).fetchone():
+            continue
+        row = con.execute("SELECT title FROM snap WHERE platform='tiktok' AND product_id=? "
+                          "ORDER BY day DESC LIMIT 1", (pid,)).fetchone()
+        if row and row[0]:
+            out.append((pid, row[0]))
+    return out[:limit]
+
+
+def toko_save(product_id, url):
+    con.execute("INSERT OR REPLACE INTO toko VALUES(?,?,date('now'))", (str(product_id), url))
+    con.commit()
 
 
 def links(platform, url, title, product_id=None):
@@ -440,7 +483,7 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
             top_item = max(pb[k].values(), key=lambda v: v[0])
             row.update(total_now=sum(v[0] for v in pb[k].values()), top_title=top_item[2],
                        top_price=top_item[1], top_monthly=top_item[0], top_url=short_url(top_item[3]),
-                       top_tokopedia=tokopedia_url(top_item[2]) if "tiktok" in short_url(top_item[3]) else None)
+                       top_tokopedia=pc_url(top_item[3], top_item[2]) if "tiktok" in short_url(top_item[3]) else None)
             brands.append(row)
         elif a > 0:
             cats.append(row)
@@ -459,7 +502,7 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
             risers.append({"platform": p, "title": title or "", "price": price, "band": price_band(price, price_max),
                            "start": old[(p, i)],
                            "end": m, "gain": diff, "change": diff / old[(p, i)], "url": short_url(url) or i,
-                           "tokopedia": tokopedia_url(title) if p == "tiktok" else None})
+                           "tokopedia": pc_url(url, title) if p == "tiktok" else None})
     risers.sort(key=lambda r: r["gain"], reverse=True)
     return {"base": base, "today": today,
             "days": (dt.date.fromisoformat(today) - dt.date.fromisoformat(base)).days,

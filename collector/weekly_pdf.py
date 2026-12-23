@@ -176,12 +176,15 @@ td .thumb { float: left; width: 11mm; height: 11mm; margin-right: 2mm; }
 CHAT_MARK = re.compile(r"=+\s*CHAT\s*=+")
 URL = re.compile(r"https?://\S+")
 TOKOPEDIA = re.compile(r"https?://(www\.)?tokopedia\.com/search\?")  # PC search link for a TikTok product
-TOKO_PDP = re.compile(r"https?://shop-id\.tokopedia\.com/pdp/")  # PC product link for a TikTok product
+TOKO_ANY = re.compile(r"https?://([\w-]+\.)?tokopedia\.com/")  # any Tokopedia link: always the PC link
 
 
 def toko_link(url):
     """The small "Tokopedia (PC)" link under a TikTok product in the tables."""
-    return f"<br><a class='muted' href='{e(url)}'>Cari di Tokopedia (PC)</a>" if url else ""
+    if not url:
+        return ""
+    text = "Cari di Tokopedia (PC)" if TOKOPEDIA.match(url) else "Buka di Tokopedia (PC)"
+    return f"<br><a class='muted' href='{e(url)}'>{text}</a>"
 
 
 def read_narrative(path):
@@ -275,7 +278,7 @@ def thumb(url):
 
 def only_url(lines):
     """The product link of an item/bullet; None when it has none or several (a list of products)."""
-    urls = [u for s in lines for u in URL.findall(s) if not (TOKOPEDIA.match(u) or TOKO_PDP.match(u))]  # not the PC link
+    urls = [u for s in lines for u in URL.findall(s) if not TOKO_ANY.match(u)]  # not the PC link
     return urls[0] if len(urls) == 1 else None
 
 
@@ -604,6 +607,7 @@ def fix_links(text):
         "SELECT platform, product_id, url, title FROM snap WHERE url IS NOT NULL"
         " AND day >= date('now', '-30 day')").fetchall()
     known, by_id = set(), {}
+    toko = {}  # id in a Tokopedia (or TikTok) link -> the right PC link
     for platform, pid, url, title in rows:
         u = trends.short_url(url)
         known.add(u)
@@ -611,17 +615,22 @@ def fix_links(text):
         if platform == "tiktok" and trends.tokopedia_url(title):
             known.add(trends.tokopedia_url(title))  # the PC search link (corrected by distance only)
         if platform == "tiktok":
-            known.add(trends.pc_url(url, title))  # the PC product link (shop-id.tokopedia.com/pdp/<id>)
+            pc = trends.pc_url(url, title)
+            if pc:
+                known.add(pc)  # the PC link: the Tokopedia product page, or the search above
+                for d in [str(pid)] + ([] if TOKOPEDIA.match(pc) else re.findall(r"\d{17,}", pc)):
+                    toko[d] = pc
     fixes = []
     for raw in dict.fromkeys(URL.findall(text)):
         url = raw.rstrip(").,;")
         if url in known:
             continue
-        if trends.short_url(url) in known:  # a long or old-style link (shop.tiktok.com): use the short one
+        if not TOKO_ANY.match(url) and trends.short_url(url) in known:  # a long or old-style link (shop.tiktok.com): use the short one
             fixes.append((url, trends.short_url(url)))
             continue
+        ids = toko if TOKO_ANY.match(url) else by_id
         right = None if TOKOPEDIA.match(url) else next(
-            (by_id[d] for d in reversed(re.findall(r"\d{6,}", url)) if d in by_id), None)
+            (ids[d] for d in reversed(re.findall(r"\d{6,}", url)) if d in ids), None)
         if right is None:
             near = sorted((_distance(url, k), k) for k in known if abs(len(k) - len(url)) <= 2)
             if near and near[0][0] <= 2 and (len(near) == 1 or near[1][0] > near[0][0]):

@@ -22,9 +22,11 @@ Options:  --report-only   skip Datapinter calls, just print the report
 import asyncio
 import contextlib
 import datetime
+import io
 import json
 import os
 import pathlib
+import re
 import site
 import sys
 import time
@@ -78,6 +80,7 @@ DEFAULT_WATCHLIST = {
     "results_per_search": 20,
     "max_calls": 50,
     "seconds_between_calls": 7,
+    "max_toko_lookups": 12,  # Tokopedia searches a day for the PC links of TikTok products (0: off)
     "price_min": 50000,     # report focus range (Rp); products outside it are shown
     "price_max": 1500000,   # only briefly as category signals
     "price_bands": [100000, 200000],  # band limits inside the range: <100rb, 100-200rb, 200rb-1,5jt
@@ -284,6 +287,78 @@ async def collect(cfg, show_keys=False):
     return st
 
 
+TOKO_TOOL = "TokopediaSearchProduct"
+TOKO_MAX_SECONDS = 300  # all Tokopedia searches of one run together
+
+
+async def find_toko_links(cfg, weekly):
+    """Find the Tokopedia page of the TikTok products in today's report, for the PC link.
+
+    One unit per product, only for products not looked up recently (trends.toko_wanted).
+    Returns a log line, or None if there was nothing to look up."""
+    import anyio
+
+    used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?",
+                              (datetime.datetime.now(WIB).date().isoformat(),)).fetchone()[0]
+    limit = min(cfg["max_toko_lookups"], DAILY_UNITS - UNIT_RESERVE - used)
+    if limit <= 0:
+        return None
+    text = io.StringIO()  # print the report once to see which products are in it
+    with contextlib.redirect_stdout(text):
+        prices = cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", [])
+        trends.report(10, *prices)
+        if weekly:
+            print(json.dumps(trends.weekly_data(*prices)))  # everything in the weekly PDF's tables
+    todo = trends.toko_wanted(text.getvalue(), limit)
+    if not todo:
+        return None
+    found = tried = 0
+    note = ""
+    try:
+        with anyio.move_on_after(TOKO_MAX_SECONDS):
+            async with datapinter_session() as s:
+                for pid, title in todo:
+                    await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
+                    query = " ".join(re.findall(r"[a-z0-9]+", title.lower())[:12])
+                    ok = False
+                    try:
+                        # ob 23 is Tokopedia's own code for "Paling Sesuai" (best match)
+                        res = await s.call_tool(TOKO_TOOL, {"q": query, "ob": "23", "amount": 20})
+                        ok = not getattr(res, "isError", getattr(res, "is_error", False))
+                    finally:
+                        log_call(TOKO_TOOL, query, ok)
+                    text = " ".join(getattr(c, "text", "") for c in res.content)
+                    if not ok:
+                        note = f"; stopped: {text[:120]}"
+                        break
+                    data = getattr(res, "structuredContent", getattr(res, "structured_content", None))
+                    if data is None:
+                        data = json.loads(text)
+                    url = trends.toko_match(pid, title, [(first(i, "name", "title"), first(i, "url", "link"))
+                                                         for i in find_items(data)])
+                    trends.toko_save(pid, url)
+                    tried += 1
+                    found += bool(url)
+    except BaseException as e:  # the report must go out without these links too
+        if isinstance(e, (KeyboardInterrupt, SystemExit)):
+            raise
+        note = f"; stopped: {e!r:.120}"
+    return (f"Tokopedia PC links: {found} of {tried} TikTok products found "
+            f"(the others keep the search link){note}")
+
+
+async def collect_all(cfg, show_keys, weekly):
+    st = await collect(cfg, show_keys)
+    if st["rows"] and not st["stop"]:
+        try:
+            line = await find_toko_links(cfg, weekly)
+        except Exception as e:
+            line = f"Tokopedia PC links: skipped ({e!r:.120})"
+        if line:
+            st["log"].append(line)
+    return st
+
+
 AUTH_WORDS = ("401", "unauthor", "oauth", "invalid_grant", "login", "token")
 TOKEN_FILE = HERMES / "mcp-tokens" / "datapinter.json"
 LOGIN_DAYS = 30   # Datapinter ends a connection 30 days after its last token renewal
@@ -351,10 +426,12 @@ def main():
         if not cfg["max_calls"]:
             report_only = True
             print("# Report-only run: today's Datapinter units are used up (data from last collection)")
+    weekly_once = DATA_DIR / "WEEKLY_ONCE"  # create this file to add the weekly summary to the next run (test)
+    is_weekly = datetime.date.today().weekday() == 0 or "--weekly" in sys.argv or weekly_once.exists()
     if not report_only:
         started = time.time()
         try:
-            st = asyncio.run(collect(cfg, show_keys="--keys" in sys.argv))
+            st = asyncio.run(collect_all(cfg, "--keys" in sys.argv, is_weekly))
         except Exception as e:  # e.g. login missing: report it and fall back to stored data
             st = {"rows": [], "log": [f"Collection failed before any search: {e!r:.200}"],
                   "calls": 0, "ok": 0, "bad": []}
@@ -374,8 +451,7 @@ def main():
     print(f"# Datapinter units used today (WIB): {used} of {DAILY_UNITS}")
     login_status()
     trends.report(10, cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
-    weekly_once = DATA_DIR / "WEEKLY_ONCE"  # create this file to add the weekly summary to the next run (test)
-    if datetime.date.today().weekday() == 0 or "--weekly" in sys.argv or weekly_once.exists():
+    if is_weekly:
         if weekly_once.exists():
             weekly_once.unlink()
         w = trends.weekly(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))

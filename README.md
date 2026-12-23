@@ -78,16 +78,20 @@ also via `shop-id.tokopedia.com`) answer "not currently available in your countr
 region", even from Indonesia. Reports therefore use `https://www.tiktok.com/view/product/<id>`:
 on a phone it opens the TikTok app with the product first in a search list (the search
 words are TikTok's own); on a PC it still does not open. For the PC, every TikTok
-product also gets a Tokopedia search link (TikTok Shop products are listed on Tokopedia,
-whose pages open on a PC): the first 8 words of the title, shop tags like "[Beli Lokal]"
-left out. Short titles find the exact product first; long ones the same seller's product.
-The PDF shows it under the TikTok link in the weekly tables.
+product also gets a Tokopedia link ("Tokopedia (PC): <url>", the "💻" line in Telegram):
+TikTok Shop products are listed on `www.tokopedia.com` too, and those pages open on a PC.
 
-Trial since 22 Dec 2026: `https://shop-id.tokopedia.com/pdp/<id>` opened on a PC on
-21 Dec without a puzzle, so the script now prints that as the PC link ("Tokopedia (PC):
-<url>", the "💻 Tokopedia (PC)" line in Telegram) and falls back to the search link when
-there is no product id. The search link stays in the PDF tables as a backup. If the
-region error comes back, revert `pc_url` in `trends.py` to the search link.
+- After the daily collection, the collector looks up the TikTok products that are in
+  today's report with Datapinter's `TokopediaSearchProduct` (1 unit each, at most
+  `max_toko_lookups` a day, never into the last 5 units). It takes a result only if its id
+  belongs to the TikTok id, or if the seller seems the same and the title is the same
+  (`toko_match` in `trends.py`). The log line is `Tokopedia PC links: <n> of <n> ... found`.
+- Links are kept in the `toko` table: a found one for 30 days, a product that was not
+  found is tried again after 7 days.
+- Products without a page get a Tokopedia search link (first 8 words of the title, shop
+  tags like "[Beli Lokal]" left out).
+- Tokopedia blocks scripts, so only Datapinter is used for this. `shop-id.tokopedia.com`
+  was tried on 22 Dec 2026 and dropped ("Request blocked", region errors).
 
 The agent retypes every link and number from the script output, and sometimes gets a
 digit wrong (17 Dec: a Shopee shop id, so the link opened an empty page). Before the
@@ -122,6 +126,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `brand_platforms` | shopee, tiktok | platforms for the brand searches |
 | `results_per_search` | 20 | products per search |
 | `max_calls` | 50 | hard cap on Datapinter calls per run (now 12x3 + 5x2 = 46) |
+| `max_toko_lookups` | 12 | Tokopedia searches a day for the PC links of TikTok products (1 unit each; 0 = off) |
 | `seconds_between_calls` | 7 | stays under Datapinter's 10 calls/minute |
 | `price_min` / `price_max` | 50000 / 1500000 | price range (Rp) for the main report sections |
 | `price_bands` | [100000, 200000] | band limits inside the range; products are labelled <100rb, 100-200rb, 200rb-1,5jt |
