@@ -312,37 +312,51 @@ async def find_toko_links(cfg, weekly):
     todo = trends.toko_wanted(text.getvalue(), limit)
     if not todo:
         return None
-    found = tried = 0
+    found = tried = errors = 0
     note = ""
-    try:
-        with anyio.move_on_after(TOKO_MAX_SECONDS):
-            async with datapinter_session() as s:
-                for pid, title in todo:
-                    await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
-                    query = " ".join(re.findall(r"[a-z0-9]+", title.lower())[:12])
-                    ok = False
-                    try:
-                        # ob 23 is Tokopedia's own code for "Paling Sesuai" (best match)
-                        res = await s.call_tool(TOKO_TOOL, {"q": query, "ob": "23", "amount": 20})
-                        ok = not getattr(res, "isError", getattr(res, "is_error", False))
-                    finally:
-                        log_call(TOKO_TOOL, query, ok)
-                    text = " ".join(getattr(c, "text", "") for c in res.content)
-                    if not ok:
-                        note = f"; stopped: {text[:120]}"
-                        break
-                    data = getattr(res, "structuredContent", getattr(res, "structured_content", None))
-                    if data is None:
-                        data = json.loads(text)
-                    url = trends.toko_match(pid, title, [(first(i, "name", "title"), first(i, "url", "link"))
-                                                         for i in find_items(data)])
-                    trends.toko_save(pid, url)
-                    tried += 1
-                    found += bool(url)
-    except BaseException as e:  # the report must go out without these links too
-        if isinstance(e, (KeyboardInterrupt, SystemExit)):
-            raise
-        note = f"; stopped: {e!r:.120}"
+
+    async def run_session():
+        """Work through todo; each product leaves the list before its call, so none is retried."""
+        nonlocal found, tried, note
+        async with datapinter_session() as s:
+            while todo:
+                pid, title = todo.pop(0)
+                await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
+                query = " ".join(re.findall(r"[a-z0-9]+", title.lower())[:12])
+                ok = False
+                try:
+                    # ob 23 is Tokopedia's own code for "Paling Sesuai" (best match)
+                    res = await s.call_tool(TOKO_TOOL, {"q": query, "ob": "23", "amount": 20})
+                    ok = not getattr(res, "isError", getattr(res, "is_error", False))
+                finally:
+                    log_call(TOKO_TOOL, query, ok)
+                text = " ".join(getattr(c, "text", "") for c in res.content)
+                if not ok:
+                    note = f"; stopped: {text[:120]}"
+                    todo.clear()
+                    break
+                data = getattr(res, "structuredContent", getattr(res, "structured_content", None))
+                if data is None:
+                    data = json.loads(text)
+                url = trends.toko_match(pid, title, [(first(i, "name", "title"), first(i, "url", "link"))
+                                                     for i in find_items(data)])
+                trends.toko_save(pid, url)
+                tried += 1
+                found += bool(url)
+
+    with anyio.move_on_after(TOKO_MAX_SECONDS):
+        while todo:
+            try:
+                await run_session()
+            except (Exception, BaseExceptionGroup) as e:  # e.g. a server error on one search: reconnect, go on with the next
+                while getattr(e, "exceptions", None):  # the real error is inside the ExceptionGroup
+                    e = e.exceptions[0]
+                errors += 1
+                note = f"; {errors} failed, last: {e!r:.120}"
+                if errors > 2:
+                    note += f"; stopped, {len(todo)} left for tomorrow"
+                    break
+                await asyncio.sleep(15)
     return (f"Tokopedia PC links: {found} of {tried} TikTok products found "
             f"(the others keep the search link){note}")
 
@@ -352,7 +366,7 @@ async def collect_all(cfg, show_keys, weekly):
     if st["rows"] and not st["stop"]:
         try:
             line = await find_toko_links(cfg, weekly)
-        except Exception as e:
+        except (Exception, BaseExceptionGroup) as e:
             line = f"Tokopedia PC links: skipped ({e!r:.120})"
         if line:
             st["log"].append(line)
