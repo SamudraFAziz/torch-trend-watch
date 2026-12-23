@@ -14,7 +14,7 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 
 ## How it works
 
-1. Every day at 08:00 (WIB) the Hermes cron job `trend-watch` runs the collector.
+1. Every day at 07:00 (WIB) the Hermes cron job `trend-watch` runs the collector.
 2. The collector searches each keyword on each platform (12 keywords x 3 platforms
    + 5 brands x 2 platforms = 46 Datapinter calls), saves every search as soon as it arrives, and prints a
    trend report. If the connection drops (e.g. HTTP 504) it reconnects up to 2 times
@@ -153,7 +153,7 @@ Changing the price range costs nothing: all products are still collected.
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --report-only # report from stored data, no units
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --force       # collect again on a day that already collected
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --usage       # Datapinter calls today
-hermes cron resume trend-watch    # turn the 08:00 schedule on
+hermes cron resume trend-watch    # turn the 07:00 schedule on
 hermes cron pause trend-watch     # turn it off
 hermes cron run trend-watch       # run once now and send to Telegram (job must be resumed)
 hermes cron list                  # show jobs
@@ -209,7 +209,7 @@ old machine first.
    `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USERS`, `TELEGRAM_HOME_CHANNEL`,
    `HERMES_TELEGRAM_DISABLE_FALLBACK_IPS=true` (fixes `httpx.ReadError` on this network).
 8. Create the cron job (see `hermes cron create --help` for the exact flags):
-   name `trend-watch`, schedule `0 8 * * *`, script `trend_collect.py`,
+   name `trend-watch`, schedule `0 7 * * *`, script `trend_collect.py`,
    skill `marketplace-trend-watch`, deliver to `telegram`.
 9. Install the gateway so it starts automatically: `hermes gateway install`
    (it starts at Windows login, so the PC should log in automatically after a restart).
@@ -229,7 +229,7 @@ The code runs on Linux as is: it finds Hermes in `~/.hermes` (or `HERMES_HOME`) 
 the PDF with Google Chrome or Chromium. Commands below assume the repo in `~/torch-trend-watch`
 and Hermes in `~/.hermes`; adjust if different (also in `SKILL.md`).
 
-1. Set the time zone, so 08:00 and "Monday" are WIB:
+1. Set the time zone, so 07:00 and "Monday" are WIB:
    `sudo timedatectl set-timezone Asia/Jakarta`
 2. Install the basics, plus fonts so the PDF looks like on Windows
    (Liberation = Arial-compatible, Noto emoji for the icons):

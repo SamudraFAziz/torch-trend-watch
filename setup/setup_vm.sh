@@ -148,7 +148,7 @@ echo "== 5/6 Cron job trend-watch (created paused)"
 if hermes cron list 2>/dev/null | grep -q "trend-watch"; then
   echo "   already exists"
 else
-  hermes cron create "0 8 * * *" "Write today's marketplace trend report from the collector output." \
+  hermes cron create "0 7 * * *" "Write today's marketplace trend report from the collector output." \
     --name trend-watch --skill marketplace-trend-watch --script trend_collect.py --deliver telegram
 fi
 hermes cron pause trend-watch || true
