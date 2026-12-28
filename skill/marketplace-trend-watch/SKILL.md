@@ -93,12 +93,13 @@ Use exactly this layout (one fact per line, blank line between items):
 script says RISING; write "(tidak ada hasil)" if a brand had no results)
 
 🧺 KATEGORI LAIN
-• Dompet: <short name> · Shopee · Rp45.000 · 4.120 terjual/30 hari 📈 2,1x
+(🚀 naik cepat · 🆕 baru di pencarian · 🌱 baru & laris · 🏆 terlaris)
+• 🚀 Dompet: <short name> · Shopee · Rp45.000 · 4.120 terjual/30 hari 📈 2,1x
   🔗 <url>
   (TikTok: also "💻 Tokopedia (PC): <url>" on the next line)
 • Jenis sarung tangan terlaris: motor 12.300, rumah tangga 8.100, gym/fitness 2.400
-(from "Other categories": max 4 products, each from a different category, then the
-"Jenis" line; leave the whole section out when the script has no "## Other categories")
+(from "Other categories": one product for every category, in the script's order, then
+the "Jenis" line; copy the "(🚀 naik cepat …)" line as it is; leave the whole section out when the script has no "## Other categories")
 
 📅 RINGKASAN MINGGUAN (<start date> – <end date>)
 (only when the script prints "## WEEKLY SUMMARY", i.e. on Mondays)
@@ -148,15 +149,15 @@ Rules:
   mention it in the Ringkasan. Brand products are a separate view: they may
   repeat a product from an earlier section; that is fine there.
 - KATEGORI LAIN covers products that are not bags (kaos polos, dompet, sarung tangan,
-  sandal pria, sarung pria, perlengkapan umroh, jam tangan, gantungan kunci). Pick the 4 most
-  interesting ones: first "Accelerating" (add 📈 <ratio>), then "New in the search results"
-  (add "· baru di hasil pencarian") or "Fresh & fast" (add "· rilis <n> hari lalu" when the
-  script says launched), then "Best sellers". Vary the categories from day to day.
-  Skip a product that clearly isn't in its category (search results are not exact). No price
-  band and no 🎯 line here. Copy the "Jenis" line from "Best-selling types": the top 3 with
+  sandal pria, sarung pria, perlengkapan umroh, jam tangan, gantungan kunci). Write
+  exactly one product per category, all categories, every day: the first product listed
+  under it. If that one clearly isn't in its category (search results are not exact), take
+  the next one. Start the line with the icon the script puts before that product. Add
+  📈 <ratio> when it says RISING, or "· rilis <n> hari lalu" when it says launched. A
+  category without products: "• <category>: (tidak ada hasil)". No price band and no 🎯 line here. Copy the "Jenis" line from "Best-selling types": the top 3 with
   their numbers, without the words "terjual/30 hari"; skip it if the script has none. The PDF
   lists every category by itself, each with its own Naik Cepat, Baru di Hasil Pencarian,
-  Baru & Laris and Terlaris, so don't add more here. The Ringkasan stays about bags;
+  Baru & Laris and Terlaris, so never more than one here. The Ringkasan stays about bags;
   mention another category there only when it matters to Torch (e.g. umroh gear).
 - Never list the same product twice: if a product already appears in an earlier
   section (NAIK CEPAT → BARU DI HASIL PENCARIAN → BARU & LARIS → SINYAL TREN),

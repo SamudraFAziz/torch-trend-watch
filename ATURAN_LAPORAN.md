@@ -116,7 +116,9 @@ atau sandal yang jauh lebih besar tidak menggeser produk tas.
 2. Di PDF, **setiap kategori punya bagian sendiri**: 🚀 Naik Cepat, 🆕 Baru di Hasil Pencarian,
    🌱 Baru & Laris (aturannya sama dengan tas), dan 🏆 Terlaris (penjualan 30 hari tertinggi dari
    sisanya). Maksimal **3 produk per bagian**, dan satu produk hanya muncul sekali.
-3. Telegram menampilkan **maksimal 4 produk** dari kategori berbeda, supaya pesannya tetap pendek.
+3. Telegram menampilkan **satu produk per kategori**, semua kategori setiap hari. Yang dipilih
+   adalah produk teratas dari bagian pertama yang ada isinya, dengan tanda bagiannya di depan
+   (🚀 → 🆕 → 🌱 → 🏆). Produk yang jelas salah kategori dilewati.
 4. **Jenis sarung tangan terlaris** (motor, gym, rumah tangga, dan lain-lain) dihitung dari
    kata yang pertama disebut di judul produk, jadi ini perkiraan.
 5. Produk yang juga ditemukan lewat kata kunci tas tetap ikut bagian tas.

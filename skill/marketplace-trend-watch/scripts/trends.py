@@ -277,8 +277,8 @@ def product_type(title, types):
 
 
 # The sections of each other category, in the bags' order: a product is only in the first that fits.
-OTHER_SECTIONS = [("rising", "Accelerating"), ("new", "New in the search results"),
-                  ("fresh", "Fresh & fast"), ("top", "Best sellers")]
+OTHER_SECTIONS = [("rising", "🚀 Accelerating"), ("new", "🆕 New in the search results"),
+                  ("fresh", "🌱 Fresh & fast"), ("top", "🏆 Best sellers")]
 
 
 def other_data(today=None, per_section=3):
