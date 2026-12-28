@@ -189,7 +189,7 @@ To include the Monday weekly summary in a test on another day, also run
 Only one machine may run the Hermes gateway for the bot at a time: stop it on the
 old machine first.
 
-1. Install Hermes Agent and set the model (Vercel AI Gateway, `openai/gpt-6-luna`).
+1. Install Hermes Agent and set the model (Vercel AI Gateway, `openai/gpt-6.1-terra`).
 2. Clone this repo, e.g. to `Documents\torch-trend-watch`.
 3. If the Windows user or folder differs from `C:\Users\Asus\Documents\torch-trend-watch`,
    update the paths in `skill/marketplace-trend-watch/SKILL.md`.
@@ -245,7 +245,7 @@ and Hermes in `~/.hermes`; adjust if different (also in `SKILL.md`).
    sudo apt install -y ./google-chrome-stable_current_amd64.deb
    ```
 4. Install Hermes Agent with its Linux installer and set the model
-   (Vercel AI Gateway, `openai/gpt-6-luna`).
+   (Vercel AI Gateway, `openai/gpt-6.1-terra`).
 5. `git clone https://github.com/SamudraFAziz/torch-trend-watch.git ~/torch-trend-watch`
 6. Link the skill:
    ```

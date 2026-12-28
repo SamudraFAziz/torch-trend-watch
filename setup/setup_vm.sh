@@ -130,7 +130,7 @@ if cfg_file.exists():
 cfg = (load(cfg_file.read_text(encoding="utf-8")) if cfg_file.exists() else None) or {}
 key = new["AI_GATEWAY_API_KEY"].strip('"')
 base = "https://ai-gateway.vercel.sh/v1"
-model = "openai/gpt-6-luna"
+model = "openai/gpt-6.1-terra"
 cfg["model"] = {**(cfg.get("model") or {}), "default": model, "provider": "custom",
                 "base_url": base, "api_key": key, "api_mode": "chat_completions"}
 providers = [p for p in (cfg.get("custom_providers") or []) if p.get("base_url") != base]
