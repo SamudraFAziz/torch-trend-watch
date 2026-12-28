@@ -250,6 +250,101 @@ FRESH_SHARE = 0.20  # ... or this share of all-time sales came in the last 30 da
 # this from "price_bands" in watchlist.json; each in-range product gets a band label.
 PRICE_BANDS = [100_000, 200_000]
 
+# Categories next to the bags ("dompet", "sandal pria"): their own report section, so their
+# much higher sales don't push the bags out. set_other() fills this from watchlist.json.
+OTHER = {"keywords": [], "price_min": None, "types": {}}
+
+
+def set_other(cfg):
+    OTHER["keywords"] = list(cfg.get("other_keywords") or [])
+    OTHER["price_min"] = cfg.get("other_price_min")
+    OTHER["types"] = cfg.get("other_types") or {}
+
+
+def keyword_hits(day):
+    """(platform, product_id) -> {keyword: rank} for one day's searches."""
+    hits = {}
+    for p, kw, i, rank in con.execute("SELECT platform, keyword, product_id, rank FROM seen WHERE day=?", (day,)):
+        hits.setdefault((p, i), {})[kw] = rank
+    return hits
+
+
+def product_type(title, types):
+    """Which type a title names first: titles are full of keywords, the first one fits best."""
+    found = [(m.start(), name) for name, words in types.items()
+             for m in [re.search(r"\b(" + "|".join(map(re.escape, words)) + r")\b", title or "", re.I)] if m]
+    return min(found)[1] if found else None
+
+
+def other_data(today=None, per_category=3):
+    """The other categories on one day: [{keyword, products, sold, types, items}].
+
+    items: at most per_category products: first those with rising sales (accel_signal),
+    then one new one (launched within FRESH_DAYS, >= 300 sold), then the best sellers."""
+    today = today or con.execute("SELECT MAX(day) FROM snap").fetchone()[0]
+    if not OTHER["keywords"] or not today:
+        return []
+    found = {k: [] for k in OTHER["keywords"]}
+    hits = keyword_hits(today)
+    for p, i, title, price, monthly, url, created in con.execute(
+            "SELECT platform, product_id, title, price, monthly_sold, url, created_at FROM snap WHERE day=?", (today,)):
+        ranks = {k: r for k, r in hits.get((p, i), {}).items() if k in found}
+        # cheaper listings are mostly packaging, fillers and variant prices
+        if not ranks or price is None or price < (OTHER["price_min"] or 0):
+            continue
+        age = None
+        if created:
+            try:
+                age = (dt.date.fromisoformat(today) - dt.date.fromisoformat(created)).days
+            except ValueError:
+                pass
+        series = con.execute("SELECT day, monthly_sold FROM snap WHERE platform=? AND product_id=? "
+                             "AND monthly_sold IS NOT NULL AND day<=? ORDER BY day", (p, i, today)).fetchall()
+        hit = accel_signal(series, today)
+        found[min(ranks, key=lambda k: (ranks[k] or 0, k))].append({
+            "platform": p, "product_id": i, "title": title or "", "price": price, "monthly": monthly or 0,
+            "url": url, "age": age, "ratio": hit[0] if hit else None, "accel": hit[1] if hit else None})
+    out = []
+    for k, items in found.items():
+        items.sort(key=lambda x: x["monthly"], reverse=True)
+        rising = sorted((x for x in items if x["ratio"]), key=lambda x: x["ratio"], reverse=True)
+        new = [x for x in items if x["age"] is not None and 0 <= x["age"] <= FRESH_DAYS and x["monthly"] >= 300]
+        picks, names = [], set()
+        for x in rising[:per_category] + new[:1] + items:
+            name = " ".join(re.findall(r"\w+", x["title"].lower())[:5])  # the same product from another seller
+            if name not in names and len(picks) < per_category:
+                names.add(name)
+                picks.append(x)
+        types = {}
+        for x in items:
+            kind = product_type(x["title"], OTHER["types"].get(k, {}))
+            if kind:
+                n, sold = types.get(kind, (0, 0))
+                types[kind] = (n + 1, sold + x["monthly"])
+        out.append({"keyword": k, "products": len(items), "sold": sum(x["monthly"] for x in items), "items": picks,
+                    "types": sorted(((name, n, sold) for name, (n, sold) in types.items()), key=lambda t: -t[2])})
+    return out
+
+
+def other_report():
+    """Print the other categories for the agent."""
+    if not OTHER["keywords"]:
+        return
+    print("\n## Other categories (not bags; own section)")
+    for c in other_data():
+        if not c["items"]:
+            print(f"### {c['keyword']}: (no products today)")
+            continue
+        print(f"### {c['keyword']}: {c['products']} products, {c['sold']:,} sold in 30 days combined")
+        if c["types"]:
+            print("Best-selling types (by the words in the titles): "
+                  + "; ".join(f"{name} {sold:,} sold ({n} products)" for name, n, sold in c["types"][:5]))
+        for x in c["items"]:
+            age = f"  launched {x['age']}d ago" if x["age"] is not None and 0 <= x["age"] <= FRESH_DAYS else ""
+            rising = f"  RISING {x['accel'].split(';')[0].strip()}" if x["accel"] else ""
+            print(f"- {x['monthly']:,} sold/30d{rising}{age}  [{x['platform']}] {x['title'][:80]} "
+                  f"@ Rp{x['price']:,.0f} | {links(x['platform'], x['url'], x['title'], x['product_id'])}")
+
 
 def rupiah_short(n):
     """100000 -> 100rb, 1500000 -> 1,5jt"""
@@ -310,15 +405,13 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
             "WHERE monthly_sold IS NOT NULL ORDER BY day"):
         hist.setdefault((p, i), []).append((day, monthly))
     brands = set(brand_keywords)
-    hits = {}  # (platform, product_id) -> {keyword: rank} for today's searches
-    for p, kw, i, rank in con.execute(
-            "SELECT platform, keyword, product_id, rank FROM seen WHERE day=?", (today,)):
-        hits.setdefault((p, i), {})[kw] = rank
-    brand_only = {k for k, kws in hits.items() if kws and set(kws) <= brands}
+    hits = keyword_hits(today)
+    # found only by brand or other-category searches: those have their own sections
+    elsewhere = {k for k, kws in hits.items() if kws and set(kws) <= brands | set(OTHER["keywords"])}
 
     accel, fresh, new = [], [], []
     for key, c in cur.items():
-        if key in brand_only:
+        if key in elsewhere:
             continue
         price = f"{c['price']:,.0f}" if c["price"] is not None else "?"
         inr = c["price"] is not None and (price_min is None or c["price"] >= price_min) \
@@ -380,6 +473,7 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
         section("Outside price range (category signals, not direct competitors)", outside, n=6)
     if brands:
         brand_watch(brand_keywords, cur, hits, hist, today)
+    other_report()
 
 
 # Sellers put big brand names in titles of other brands' bags ("...Consina" with a
@@ -468,12 +562,14 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
 
     # compare only products found on both days, so a changed result list doesn't count as growth
     pa, pb = kw_products(base), kw_products(today)
-    cats, brands = [], []
+    cats, brands, others = [], [], []
     for k in pb:
         both = pb[k].keys() & pa.get(k, {}).keys()
         a = sum(pa[k][x][0] for x in both)
         b = sum(pb[k][x][0] for x in both)
-        prices = [v[1] for v in pb[k].values() if in_range(v[1])]
+        other = k in OTHER["keywords"]
+        prices = [v[1] for v in pb[k].values()
+                  if (v[1] is not None and v[1] >= (OTHER["price_min"] or 0) if other else in_range(v[1]))]
         row = {"keyword": k, "start": a, "end": b, "change": (b - a) / a if a else None,
                "products": len(both), "results": len(pb[k]),
                "price_median": pct(prices, .5) if prices else None,
@@ -486,16 +582,18 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
                        top_tokopedia=pc_url(top_item[3], top_item[2]) if "tiktok" in short_url(top_item[3]) else None)
             brands.append(row)
         elif a > 0:
-            cats.append(row)
+            (others if other else cats).append(row)
     cats.sort(key=lambda r: r["change"], reverse=True)
+    others.sort(key=lambda r: r["change"], reverse=True)
     brands.sort(key=lambda r: r.get("total_now", 0), reverse=True)
 
     old = {(p, i): m for p, i, m in con.execute(
         "SELECT platform, product_id, monthly_sold FROM snap WHERE day=? AND monthly_sold>0", (base,))}
+    other_only = {k for k, kws in keyword_hits(today).items() if kws and set(kws) <= set(OTHER["keywords"])}
     risers = []
     for p, i, title, price, m, url in con.execute(
             "SELECT platform, product_id, title, price, monthly_sold, url FROM snap WHERE day=?", (today,)):
-        if (p, i) not in old or m is None or not in_range(price):
+        if (p, i) not in old or m is None or not in_range(price) or (p, i) in other_only:
             continue
         diff = m - old[(p, i)]
         if diff >= 30:
@@ -510,7 +608,7 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
             "searches": con.execute("SELECT COUNT(DISTINCT platform || '|' || keyword) FROM seen WHERE day=?",
                                     (today,)).fetchone()[0],
             "price_min": price_min, "price_max": price_max,
-            "categories": cats, "brands": brands, "risers": risers[:top], "risers_total": len(risers)}
+            "categories": cats, "brands": brands, "others": others, "risers": risers[:top], "risers_total": len(risers)}
 
 
 def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
@@ -532,6 +630,10 @@ def weekly(price_min=None, price_max=None, brand_keywords=(), top=5):
             change = f"{c['start']:,} -> {c['end']:,} ({c['change']:+.1%}, {c['products']} products)" \
                 if c["change"] is not None else "(no earlier data to compare)"
             print(f"- {c['keyword']}: {change}")
+    if w["others"]:
+        print("\n### Other categories (not bags; same comparison)")
+        for c in w["others"]:
+            print(f"- {c['keyword']}: {c['start']:,} -> {c['end']:,} ({c['change']:+.1%}, {c['products']} products)")
     print(f"\n### Biggest 30-day sales gains this week (in price range, top {top})")
     for r in w["risers"] or [None]:
         if r is None:

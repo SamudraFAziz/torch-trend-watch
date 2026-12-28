@@ -20,7 +20,7 @@
     "lazada"
   ],
   "results_per_search": 20,
-  "max_calls": 50,
+  "max_calls": 66,
   "seconds_between_calls": 7,
   "price_min": 50000,
   "price_max": 1500000,
@@ -34,5 +34,92 @@
   "brand_platforms": [
     "shopee",
     "tiktok"
-  ]
+  ],
+  "other_keywords": [
+    "kaos polos",
+    "dompet",
+    "sarung tangan",
+    "sandal pria",
+    "sarung pria",
+    "perlengkapan umroh",
+    "jam tangan",
+    "gantungan kunci"
+  ],
+  "other_platforms": [
+    "shopee",
+    "tiktok"
+  ],
+  "other_price_min": 5000,
+  "other_types": {
+    "sarung tangan": {
+      "motor": [
+        "motor",
+        "touring",
+        "biker",
+        "riding"
+      ],
+      "sepeda": [
+        "sepeda",
+        "gowes",
+        "cycling"
+      ],
+      "gym/fitness": [
+        "gym",
+        "fitness",
+        "angkat beban"
+      ],
+      "outdoor": [
+        "outdoor",
+        "gunung",
+        "hiking",
+        "tactical",
+        "taktikal"
+      ],
+      "kerja/safety": [
+        "kerja",
+        "safety",
+        "las",
+        "proyek",
+        "kebun",
+        "berkebun"
+      ],
+      "rumah tangga": [
+        "cuci",
+        "dapur",
+        "oven",
+        "karet",
+        "piring",
+        "masak"
+      ],
+      "medis/sekali pakai": [
+        "medis",
+        "latex",
+        "lateks",
+        "nitrile",
+        "nitril",
+        "vinyl",
+        "plastik",
+        "disposable"
+      ],
+      "hangat/rajut": [
+        "rajut",
+        "wol",
+        "musim dingin",
+        "winter",
+        "salju"
+      ],
+      "olahraga lain": [
+        "kiper",
+        "golf",
+        "tinju",
+        "boxing",
+        "badminton"
+      ],
+      "bayi/anak": [
+        "bayi",
+        "baby",
+        "anak"
+      ]
+    }
+  }
 }

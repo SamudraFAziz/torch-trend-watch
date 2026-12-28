@@ -13,9 +13,12 @@ Kalau salah satu file itu diubah, perbarui juga dokumen ini.
   Masing-masing dicari di **Shopee, TikTok Shop, dan Lazada** (36 pencarian).
 - **5 kata kunci merek**: tas torch, tas eiger, tas arei, tas bodypack, tas exsport.
   Masing-masing dicari di **Shopee dan TikTok** (10 pencarian).
-- Total **46 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
+- **8 kata kunci kategori lain**: kaos polos, dompet, sarung tangan, sandal pria, sarung pria,
+  perlengkapan umroh, jam tangan, gantungan kunci. Masing-masing dicari di **Shopee dan
+  TikTok** (16 pencarian), paling akhir, jadi pantauan tas tidak terganggu.
+- Total **62 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
   terlaris) dan memakai sekitar 1 unit Datapinter. Kuotanya 100 unit per hari, dan bot
-  dibatasi maksimal 50 pencarian.
+  dibatasi maksimal 66 pencarian, ditambah maksimal 12 untuk link Tokopedia.
 - Semua produk yang ditemukan disimpan sebagai **snapshot** hari itu. Angka utama yang
   dipakai adalah **"terjual 30 hari"**, yaitu perkiraan dari marketplace.
 - **Rentang harga utama: Rp50.000 – Rp1.500.000.** Ini segmen pesaing langsung Torch.
@@ -104,6 +107,19 @@ tanpa filter rentang:
 Kalau banyak produk "Torch" yang dibuang karena dianggap palsu, AI menyebutkannya di
 Ringkasan, karena itu berarti ada yang menjual tas lain dengan nama Torch.
 
+## 🧺 Kategori Lain
+
+Produk di luar tas, permintaan tim 28 Des 2026. Bagiannya terpisah supaya penjualan kaos
+atau sandal yang jauh lebih besar tidak menggeser produk tas.
+
+1. Harga **mulai Rp5.000**, tanpa batas atas. Yang lebih murah biasanya kemasan atau harga varian.
+2. Per kategori dipilih **maksimal 3 produk**: yang memenuhi aturan Naik Cepat, lalu satu
+   produk baru (rilis paling lama 180 hari, minimal 300 terjual), lalu yang terlaris.
+3. Telegram menampilkan **maksimal 4 produk** dari kategori berbeda. PDF menampilkan semua kategori.
+4. **Jenis sarung tangan terlaris** (motor, gym, rumah tangga, dan lain-lain) dihitung dari
+   kata yang pertama disebut di judul produk, jadi ini perkiraan.
+5. Produk yang juga ditemukan lewat kata kunci tas tetap ikut bagian tas.
+
 ## Aturan umum
 
 - **Satu produk hanya muncul sekali**, dengan urutan prioritas Naik Cepat → Baru di
@@ -126,6 +142,7 @@ produk yang sama:
   harga tengah (50% produk di tengah, hanya yang ada di rentang Rp50rb–1,5jt).
   Kategori dihitung "naik" kalau naik minimal 0,5%.
 - **Merek:** sama, tapi hanya produk bermerek asli (aturan dari Pantauan Merek).
+- **Kategori lain:** cara hitung sama, di daftar terpisah, dan tidak ikut Kenaikan terbesar.
 - **Kenaikan terbesar:** produk di dalam rentang harga dengan **+30 terjual/30 hari
   atau lebih**. Telegram menampilkan 3 teratas, PDF menampilkan 10 teratas.
 

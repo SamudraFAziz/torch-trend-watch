@@ -79,8 +79,23 @@ DEFAULT_WATCHLIST = {
     "platforms": ["shopee", "tiktok", "lazada"],
     "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport"],
     "brand_platforms": ["shopee", "tiktok"],
+    # categories next to the bags, in their own report section
+    "other_keywords": ["kaos polos", "dompet", "sarung tangan", "sandal pria", "sarung pria",
+                       "perlengkapan umroh", "jam tangan", "gantungan kunci"],
+    "other_platforms": ["shopee", "tiktok"],
+    "other_price_min": 5000,  # Rp; cheaper listings are mostly packaging and variant prices
+    # words in the titles that tell which type of a category sells best
+    "other_types": {"sarung tangan": {
+        "motor": ["motor", "touring", "biker", "riding"], "sepeda": ["sepeda", "gowes", "cycling"],
+        "gym/fitness": ["gym", "fitness", "angkat beban"], "outdoor": ["outdoor", "gunung", "hiking", "tactical", "taktikal"],
+        "kerja/safety": ["kerja", "safety", "las", "proyek", "kebun", "berkebun"],
+        "rumah tangga": ["cuci", "dapur", "oven", "karet", "piring", "masak"],
+        "medis/sekali pakai": ["medis", "latex", "lateks", "nitrile", "nitril", "vinyl", "plastik", "disposable"],
+        "hangat/rajut": ["rajut", "wol", "musim dingin", "winter", "salju"],
+        "olahraga lain": ["kiper", "golf", "tinju", "boxing", "badminton"],
+        "bayi/anak": ["bayi", "baby", "anak"]}},
     "results_per_search": 20,
-    "max_calls": 50,
+    "max_calls": 66,
     "seconds_between_calls": 7,
     "max_toko_lookups": 12,  # Tokopedia searches a day for the PC links of TikTok products (0: off)
     "price_min": 50000,     # report focus range (Rp); products outside it are shown
@@ -222,6 +237,8 @@ async def collect(cfg, show_keys=False):
 
     jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]]
     jobs += [(p, k) for k in cfg.get("brand_keywords", []) for p in cfg.get("brand_platforms", [])]
+    # last, so a small budget (max_calls, units already used) cuts these and not the bags
+    jobs += [(p, k) for k in cfg.get("other_keywords", []) for p in cfg.get("other_platforms", [])]
     jobs = jobs[: cfg["max_calls"]]
     st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False, "fails": 0}
     started = time.time()
@@ -422,6 +439,7 @@ def main():
         WATCHLIST.write_text(json.dumps(DEFAULT_WATCHLIST, indent=2), encoding="utf-8")
     cfg = {**DEFAULT_WATCHLIST, **json.loads(WATCHLIST.read_text(encoding="utf-8"))}
     trends.PRICE_BANDS = cfg.get("price_bands") or []
+    trends.set_other(cfg)
 
     once = DATA_DIR / "REPORT_ONLY_ONCE"  # create this file to make the next run (e.g. cron) skip Datapinter once
     report_only = "--report-only" in sys.argv or once.exists()

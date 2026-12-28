@@ -92,10 +92,19 @@ Use exactly this layout (one fact per line, blank line between items):
 (from "Brand watch": the best seller per brand; add 📈 <ratio> only if the
 script says RISING; write "(tidak ada hasil)" if a brand had no results)
 
+🧺 KATEGORI LAIN
+• Dompet: <short name> · Shopee · Rp45.000 · 4.120 terjual/30 hari 📈 2,1x
+  🔗 <url>
+  (TikTok: also "💻 Tokopedia (PC): <url>" on the next line)
+• Jenis sarung tangan terlaris: motor 12.300, rumah tangga 8.100, gym/fitness 2.400
+(from "Other categories": max 4 products, each from a different category, then the
+"Jenis" line; leave the whole section out when the script has no "## Other categories")
+
 📅 RINGKASAN MINGGUAN (<start date> – <end date>)
 (only when the script prints "## WEEKLY SUMMARY", i.e. on Mondays)
 • Kategori naik: tas umroh +2%, tas travel +2% · turun: … (max 3 each, skip ±0%)
 • Merek: Torch +5% · Eiger +12% · … (one line, skip if the script has none)
+• Kategori lain: dompet +4% · jam tangan -2% (max 4, skip ±0%; skip the line if the script has no "### Other categories")
 • Kenaikan terbesar minggu ini:
   1. <short name> · Rp92.500 (<100rb) · 745 → 946 terjual/30 hari (+27%)
      🔗 <url>
@@ -138,6 +147,15 @@ Rules:
   best seller sells far less than a competitor's in the same kind of product,
   mention it in the Ringkasan. Brand products are a separate view: they may
   repeat a product from an earlier section; that is fine there.
+- KATEGORI LAIN covers products that are not bags (kaos polos, dompet, sarung tangan,
+  sandal pria, sarung pria, perlengkapan umroh, jam tangan, gantungan kunci). Pick the 4 most
+  interesting ones: first products marked RISING (add 📈 <ratio>), then "launched <n>d ago"
+  (add "· rilis <n> hari lalu"), then a best seller. Vary the categories from day to day.
+  Skip a product that clearly isn't in its category (search results are not exact). No price
+  band and no 🎯 line here. Copy the "Jenis" line from "Best-selling types": the top 3 with
+  their numbers, without the words "terjual/30 hari"; skip it if the script has none. The PDF
+  lists every category by itself, so don't add more here. The Ringkasan stays about bags;
+  mention another category there only when it matters to Torch (e.g. umroh gear).
 - Never list the same product twice: if a product already appears in an earlier
   section (NAIK CEPAT → BARU DI HASIL PENCARIAN → BARU & LARIS → SINYAL TREN),
   skip it in later sections and pick the next item instead. You may add its extra

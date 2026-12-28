@@ -16,7 +16,7 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 
 1. Every day at 07:00 (WIB) the Hermes cron job `trend-watch` runs the collector.
 2. The collector searches each keyword on each platform (12 keywords x 3 platforms
-   + 5 brands x 2 platforms = 46 Datapinter calls), saves every search as soon as it arrives, and prints a
+   + 5 brands x 2 platforms + 8 other categories x 2 platforms = 62 Datapinter calls), saves every search as soon as it arrives, and prints a
    trend report. If the connection drops (e.g. HTTP 504) it reconnects and
    goes on with the next search; a failed call is not retried. It gives up after 4
    failures in a row or 40 minutes.
@@ -32,6 +32,7 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 | 🌱 Baru & laris | >= 300 sales in 30 days and launched in the last 180 days, or at least 20% of all-time sales came in the last 30 days (`FRESH_DAYS` / `FRESH_SHARE` in trends.py; search results are sorted by best sellers, so new products are rare) |
 | 📡 Sinyal tren | strong products outside the price range: category hints, not direct competitors |
 | 🏷️ Pantauan merek | best seller per brand search (Torch and competitors), any price, flagged when rising. Likely fakes are left out: titles with "kw", "bukan ori", "replika" etc., and prices below Rp30.000 or below 20% of the brand's median price (sellers put "Consina" or "Arei" in the titles of other brands' bags) |
+| 🧺 Kategori lain | products that are not bags (`other_keywords`), from Rp5.000, in their own section so their higher sales do not push the bags out. Telegram names at most 4; the PDF lists up to 3 per category (rising, new, best sellers) straight from the database. For sarung tangan also the best-selling types, by the words in the titles (`other_types`) |
 | 📅 Ringkasan mingguan | Mondays only: week-over-week change per category and brand, plus the biggest 30-day sales gains (same products at both ends of the week) |
 
 The rules for each report section (in Indonesian, for the team) are in
@@ -126,7 +127,11 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `brand_keywords` | tas torch, tas eiger, tas arei, tas bodypack, tas exsport | brand searches for the 🏷️ Pantauan merek section |
 | `brand_platforms` | shopee, tiktok | platforms for the brand searches |
 | `results_per_search` | 20 | products per search |
-| `max_calls` | 50 | hard cap on Datapinter calls per run (now 12x3 + 5x2 = 46) |
+| `other_keywords` | 8 categories that are not bags | searches for the 🧺 Kategori lain section; they run last, so a small budget cuts these first |
+| `other_platforms` | shopee, tiktok | platforms for those searches |
+| `other_price_min` | 5000 | lowest price (Rp) in that section |
+| `other_types` | sarung tangan | per category: type name -> words in the title |
+| `max_calls` | 66 | hard cap on Datapinter calls per run (now 12x3 + 5x2 + 8x2 = 62). Raise it when adding keywords, else the last searches are skipped |
 | `max_toko_lookups` | 12 | Tokopedia searches a day for the PC links of TikTok products (1 unit each; 0 = off) |
 | `seconds_between_calls` | 7 | stays under Datapinter's 10 calls/minute |
 | `price_min` / `price_max` | 50000 / 1500000 | price range (Rp) for the main report sections |
@@ -137,7 +142,7 @@ Changing the price range costs nothing: all products are still collected.
 ## Datapinter limits
 
 - 100 units per day per account (shared by every machine using the account),
-  reset at midnight WIB. One full run uses 46.
+  reset at midnight WIB. One full run uses 62, plus at most 12 for the Tokopedia links.
 - The login expires every 30 days. If runs fail with an auth error:
   `hermes mcp login datapinter`.
 - Datapinter has no usage tool; the collector logs its own calls (`--usage`).
@@ -150,7 +155,7 @@ Changing the price range costs nothing: all products are still collected.
 ## Commands (PowerShell, from this folder)
 
 ```
-& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (46 units)
+& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (62-74 units)
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --report-only # report from stored data, no units
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --force       # collect again on a day that already collected
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --usage       # Datapinter calls today

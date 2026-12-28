@@ -170,6 +170,13 @@ td a { color: #175f5b; text-decoration: none; }
 .bul li.wi { list-style: none; margin-left: -5mm; }
 .bul .thumb { width: 22mm; height: 22mm; }
 td.pr { display: flow-root; }
+.cat-head, .cat-head h2 { break-after: avoid; } /* never alone at the bottom of a page */
+.cat { break-inside: avoid; margin-top: 5mm; }
+.cat h3 { margin: 0 0 1mm; } .cat h3 span { color: #777; font-size: 8pt; font-weight: normal; }
+.cat .types { font-size: 8.5pt; color: #444; margin: 0 0 1.5mm; }
+.cat .grid { grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm; }
+.cat .prod { padding: 2.5mm; font-size: 8pt; } .cat .prod .nm { font-size: 8.5pt; }
+.cat .thumb { display: block; width: 100%; height: 32mm; object-fit: contain; margin-bottom: 1.5mm; }
 td .thumb { float: left; width: 16mm; height: 16mm; margin-right: 2mm; }
 """
 
@@ -400,6 +407,44 @@ def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk l
     return "\n".join(out)
 
 
+def other_html(data):
+    """The other categories (dompet, sandal, ...): each with its best products. From the
+    database, not from the agent's text, which only names a few of them."""
+    out = []
+    for c in data:
+        cards = []
+        for x in c["items"]:
+            notes = []
+            if x["ratio"]:
+                notes.append(f"<span class='up'>Naik {x['ratio']:.1f}x</span>".replace(".", ","))
+            if x["age"] is not None and 0 <= x["age"] <= trends.FRESH_DAYS:
+                notes.append(f"rilis {x['age']} hari lalu")
+            url = trends.short_url(x["url"]) or ""
+            pc = trends.pc_url(x["url"], x["title"]) if x["platform"] == "tiktok" else None
+            cards.append(f"<div class='prod'>{thumb(url)}<div class='nm'><a href='{e(url)}'>{e(potong(x['title'], 60))}</a></div>"
+                         f"<div class='meta'>{e(PLATFORM.get(x['platform'], x['platform']))} · {rp(x['price'])}</div>"
+                         f"<div>{angka(x['monthly'])} terjual/30 hari</div>"
+                         + (f"<div>{' · '.join(notes)}</div>" if notes else "") + toko_link(pc).replace("<br>", "", 1) + "</div>")
+        types = " · ".join(f"{e(name)} {angka(sold)}" for name, _, sold in c["types"][:5])
+        out.append(f"<div class='cat'><h3>{e(kapital(c['keyword']))} <span>{c['products']} produk · "
+                   f"{angka(c['sold'])} terjual/30 hari</span></h3>"
+                   + (f"<p class='types'><b>Jenis terlaris:</b> {types}</p>" if types else "")
+                   + (f"<div class='grid'>{''.join(cards)}</div>" if cards else "<p class='paren'>(tidak ada hasil hari ini)</p>")
+                   + "</div>")
+    if not out:
+        return ""
+    low = trends.OTHER["price_min"]
+    return ("<div class='cat-head'><h2>Kategori Lain</h2><p class='chart-sub'>Produk di luar tas, Shopee dan TikTok Shop"
+            + (f", harga mulai {rp(low)}" if low else "") + ". Urutan: yang sedang naik, yang baru, lalu yang terlaris. "
+            "Jenis dihitung dari kata di judul produk.</p></div>" + "\n".join(out))
+
+
+def other_section(day):
+    data = trends.other_data(day)
+    prefetch_photos([x["url"] for c in data for x in c["items"]])
+    return other_html(data)
+
+
 def auto_ringkasan(w):
     cats = w["categories"]
     naik = [c for c in cats if c["change"] and c["change"] >= 0.005]
@@ -492,6 +537,14 @@ def build_html(w, nar):
 <p class="chart-sub">Hanya produk yang judulnya memuat nama merek (Shopee &amp; TikTok Shop), semua harga.
 "baru" = belum ada data minggu lalu untuk dibandingkan.</p></div>""" if w["brands"] else ""
 
+    other_rows = "\n".join(
+        f"<tr><td>{e(kapital(c['keyword']))}</td><td class='n'>{angka(c['start'])}</td><td class='n'>{angka(c['end'])}</td>"
+        f"<td class='n {cls(c['change'])}'>{persen(c['change'])}</td><td class='n'>{c['products']}</td>"
+        f"<td class='n'>{rp(c['price_median'])}</td></tr>" for c in w["others"])
+    other_table = f"""<div class="keep"><h3>Perubahan minggu ini, kategori lain</h3>
+<table><tr><th>Kategori</th><th class='n'>Terjual 30 hari<br>(awal)</th><th class='n'>Terjual 30 hari<br>(akhir)</th>
+<th class='n'>Perubahan</th><th class='n'>Produk</th><th class='n'>Median harga</th></tr>{other_rows}</table></div>""" if w["others"] else ""
+
     insights = nar.get("insights") or auto_insights(w)
     tindak = nar.get("tindak_lanjut") or []
     tindak_block = f"<div class='keep'><h2>Catatan dan Fokus Tindak Lanjut</h2>\n{cards_html(tindak)}</div>" if tindak else ""
@@ -533,6 +586,9 @@ produk di rentang {e(rentang)}.</p>
 
 {tindak_block}
 
+{other_section(w["today"])}
+{other_table}
+
 <p class="chart-sub" style="margin-top:8mm">Sumber: Datapinter (angka penjualan adalah estimasi platform, sekitar 80% akurat;
 gunakan sebagai sinyal, bukan angka pasti).</p>
 </div></body></html>"""
@@ -568,6 +624,7 @@ def to_pdf(html_text, out):
 def build(narrative=None):
     cfg = json.loads((trends.DATA_DIR / "watchlist.json").read_text(encoding="utf-8"))
     trends.PRICE_BANDS = cfg.get("price_bands", trends.PRICE_BANDS) or []
+    trends.set_other(cfg)
     w = trends.weekly_data(cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
     if "error" in w:
         raise SystemExit(f"no weekly PDF: {w['error']}")
@@ -793,6 +850,7 @@ def build_daily(report_file, day):
     chat = chat_html(text)
     if not chat:
         raise SystemExit(f"no daily PDF: {report_file} has no report text")
+    trends.set_other(json.loads((trends.DATA_DIR / "watchlist.json").read_text(encoding="utf-8")))
     now = datetime.datetime.now()
     html_text = f"""<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Laporan Tren Marketplace</title>
 <style>{CSS}</style></head><body>
@@ -802,6 +860,7 @@ def build_daily(report_file, day):
 dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
 <div class="page">
 {chat}
+{other_section(day)}
 <p class="chart-sub">Data dari Datapinter (pencarian marketplace). Angka "terjual 30 hari" adalah perkiraan marketplace;
 gunakan sebagai sinyal, bukan angka pasti. Laporan mingguan lengkap dikirim setiap Senin.</p>
 </div></body></html>"""
