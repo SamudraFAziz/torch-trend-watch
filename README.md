@@ -17,8 +17,9 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 1. Every day at 07:00 (WIB) the Hermes cron job `trend-watch` runs the collector.
 2. The collector searches each keyword on each platform (12 keywords x 3 platforms
    + 5 brands x 2 platforms = 46 Datapinter calls), saves every search as soon as it arrives, and prints a
-   trend report. If the connection drops (e.g. HTTP 504) it reconnects up to 2 times
-   and continues; a failed call is not retried.
+   trend report. If the connection drops (e.g. HTTP 504) it reconnects and
+   goes on with the next search; a failed call is not retried. It gives up after 4
+   failures in a row or 40 minutes.
 3. The Hermes agent turns that report into a short Indonesian message (SKILL.md)
    and Hermes sends it to Telegram.
 

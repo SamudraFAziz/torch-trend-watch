@@ -65,6 +65,8 @@ sys.path.insert(0, str(PROJECT / "collector"))  # weekly_pdf.py
 import trends  # noqa: E402
 
 DATA_DIR = trends.DATA_DIR
+MAX_FAILS_IN_ROW = 4  # give up the collection after this many failed searches in a row
+COLLECT_MAX_SECONDS = 2400  # ... or after this long (Hermes stops the script after an hour)
 CALL_TIMEOUT = 180  # seconds one Datapinter search may take (normally a few seconds)
 DAILY_UNITS = 100  # Datapinter's daily quota (one unit per search call)
 UNIT_RESERVE = 5  # never plan calls into the last few units of the day
@@ -221,7 +223,8 @@ async def collect(cfg, show_keys=False):
     jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]]
     jobs += [(p, k) for k in cfg.get("brand_keywords", []) for p in cfg.get("brand_platforms", [])]
     jobs = jobs[: cfg["max_calls"]]
-    st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False}
+    st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False, "fails": 0}
+    started = time.time()
     seen_keys = set()
 
     async def run_session():
@@ -244,6 +247,7 @@ async def collect(cfg, show_keys=False):
                     log_call(name, keyword, False)
                     st["log"].append(f"{platform}/{keyword}: ERROR {e or type(e).__name__}")
                     raise
+                st["fails"] = 0  # the connection works
                 is_error = getattr(res, "isError", getattr(res, "is_error", False))  # field name differs across mcp versions
                 log_call(name, keyword, not is_error)
                 text = " ".join(getattr(c, "text", "") for c in res.content)
@@ -270,19 +274,20 @@ async def collect(cfg, show_keys=False):
                 st["bad"].extend(bad)
                 st["log"].append(f"{platform}/{keyword}: {len(got)} products")
 
-    reconnects = 0
     while st["next"] < len(jobs) and not st["stop"]:
         try:
             await run_session()
         except BaseException as e:  # connection dropped (e.g. HTTP 504): reconnect and continue
             if isinstance(e, (KeyboardInterrupt, SystemExit)):
                 raise
-            reconnects += 1
-            if reconnects > 2:
-                st["log"].append(f"Connection failed {reconnects} times ({e!r:.150}); gave up, "
+            # Count failures in a row, not in total: on 25 and 27 Dec only Shopee's searches
+            # failed, and giving up after 3 in total left the report empty.
+            st["fails"] += 1
+            if st["fails"] >= MAX_FAILS_IN_ROW or time.time() - started > COLLECT_MAX_SECONDS:
+                st["log"].append(f"Connection failed {st['fails']} times in a row ({e!r:.150}); gave up, "
                                  f"{len(jobs) - st['next']} searches skipped.")
                 break
-            st["log"].append(f"Connection error ({e!r:.150}); reconnecting ({reconnects}/2).")
+            st["log"].append(f"Connection error ({e!r:.150}); reconnecting.")
             await asyncio.sleep(15)
     return st
 

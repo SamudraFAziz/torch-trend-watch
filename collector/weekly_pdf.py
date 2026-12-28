@@ -730,11 +730,12 @@ def fix_numbers(text, day=None):
                 if in_range and right:
                     after = lines[j][m.start(1):]
                     for b in bands:
-                        hit = re.search(r"(?<=[\s(·])" + re.escape(b) + r"(?=[\s)·]|$)", after)
-                        if hit and b != right:
+                        # also with a stray "<" ("<100-200rb", seen 23 and 26 Dec)
+                        hit = re.search(r"(?<=[\s(·])[<>]?" + re.escape(b.lstrip("<")) + r"(?=[\s)·]|$)", after)
+                        if hit and hit[0] != right:
                             k = m.start(1) + hit.start()
-                            lines[j] = lines[j][:k] + right + lines[j][k + len(b):]
-                            fixes.append(f"{name}: band {b} -> {right}")
+                            lines[j] = lines[j][:k] + right + lines[j][k + len(hit[0]):]
+                            fixes.append(f"{name}: band {hit[0]} -> {right}")
                             break
             break
         if sold is not None:
