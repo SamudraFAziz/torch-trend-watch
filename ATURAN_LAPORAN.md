@@ -10,15 +10,16 @@ Kalau salah satu file itu diubah, perbarui juga dokumen ini.
 
 - **12 kata kunci kategori**: tas selempang, tas ransel, waist bag, tas travel, tote bag,
   travel pouch, tas umroh, packing cube, tas lipat, tas laptop, sling bag pria, tas haji.
-  Masing-masing dicari di **Shopee, TikTok Shop, dan Lazada** (36 pencarian).
+  Masing-masing dicari di **Shopee dan TikTok Shop** (24 pencarian). Lazada dihentikan
+  28 Des 2026 karena hanya 1–3 produknya per hari yang lolos aturan laporan.
 - **5 kata kunci merek**: tas torch, tas eiger, tas arei, tas bodypack, tas exsport.
   Masing-masing dicari di **Shopee dan TikTok** (10 pencarian).
 - **8 kata kunci kategori lain**: kaos polos, dompet, sarung tangan, sandal pria, sarung pria,
   perlengkapan umroh, jam tangan, gantungan kunci. Masing-masing dicari di **Shopee dan
   TikTok** (16 pencarian), paling akhir, jadi pantauan tas tidak terganggu.
-- Total **62 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
+- Total **50 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
   terlaris) dan memakai sekitar 1 unit Datapinter. Kuotanya 100 unit per hari, dan bot
-  dibatasi maksimal 66 pencarian, ditambah maksimal 12 untuk link Tokopedia.
+  dibatasi maksimal 54 pencarian, ditambah maksimal 12 untuk link Tokopedia.
 - Semua produk yang ditemukan disimpan sebagai **snapshot** hari itu. Angka utama yang
   dipakai adalah **"terjual 30 hari"**, yaitu perkiraan dari marketplace.
 - **Rentang harga utama: Rp50.000 – Rp1.500.000.** Ini segmen pesaing langsung Torch.

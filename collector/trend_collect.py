@@ -76,7 +76,7 @@ DEFAULT_WATCHLIST = {
     "keywords": ["tas selempang", "tas ransel", "waist bag", "tas travel",
                  "tote bag", "travel pouch", "tas umroh", "packing cube",
                  "tas lipat", "tas laptop", "sling bag pria", "tas haji"],
-    "platforms": ["shopee", "tiktok", "lazada"],
+    "platforms": ["shopee", "tiktok"],
     "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport"],
     "brand_platforms": ["shopee", "tiktok"],
     # categories next to the bags, in their own report section
@@ -95,7 +95,7 @@ DEFAULT_WATCHLIST = {
         "olahraga lain": ["kiper", "golf", "tinju", "boxing", "badminton"],
         "bayi/anak": ["bayi", "baby", "anak"]}},
     "results_per_search": 20,
-    "max_calls": 66,
+    "max_calls": 54,
     "seconds_between_calls": 7,
     "max_toko_lookups": 12,  # Tokopedia searches a day for the PC links of TikTok products (0: off)
     "price_min": 50000,     # report focus range (Rp); products outside it are shown

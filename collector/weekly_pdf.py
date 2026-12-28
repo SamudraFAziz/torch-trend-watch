@@ -598,7 +598,7 @@ def build_html(w, nar):
 <style>{CSS}</style></head><body>
 <div class="header"><div class="logo">t<span>o</span>rch</div>
 <h1>Laporan Tren Marketplace - Mingguan</h1>
-<div class="sub">Shopee · TikTok Shop · Lazada (Indonesia) · {e(periode)} · Data per {tanggal(w['today'])} ·
+<div class="sub">Shopee · TikTok Shop (Indonesia) · {e(periode)} · Data per {tanggal(w['today'])} ·
 dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
 <div class="page">
 {chat}
@@ -900,7 +900,7 @@ def build_daily(report_file, day):
 <style>{CSS}</style></head><body>
 <div class="header"><div class="logo">t<span>o</span>rch</div>
 <h1>Laporan Tren Marketplace - Harian</h1>
-<div class="sub">Shopee · TikTok Shop · Lazada (Indonesia) · Data per {tanggal(day)} ·
+<div class="sub">Shopee · TikTok Shop (Indonesia) · Data per {tanggal(day)} ·
 dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
 <div class="page">
 {chat}

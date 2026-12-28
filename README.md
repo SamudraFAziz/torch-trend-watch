@@ -1,6 +1,6 @@
 # Torch Trend Watch
 
-Daily marketplace trend report (Shopee, TikTok Shop, Lazada - Indonesia) for Torch,
+Daily marketplace trend report (Shopee, TikTok Shop - Indonesia) for Torch,
 run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 (bot "Torch Trend Watch", report in Indonesian).
 
@@ -15,8 +15,8 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 ## How it works
 
 1. Every day at 07:00 (WIB) the Hermes cron job `trend-watch` runs the collector.
-2. The collector searches each keyword on each platform (12 keywords x 3 platforms
-   + 5 brands x 2 platforms + 8 other categories x 2 platforms = 62 Datapinter calls), saves every search as soon as it arrives, and prints a
+2. The collector searches each keyword on each platform (12 keywords x 2 platforms
+   + 5 brands x 2 platforms + 8 other categories x 2 platforms = 50 Datapinter calls), saves every search as soon as it arrives, and prints a
    trend report. If the connection drops (e.g. HTTP 504) it reconnects and
    goes on with the next search; a failed call is not retried. It gives up after 4
    failures in a row or 40 minutes.
@@ -123,7 +123,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 |---|---|---|
 | `country` | `ID` | marketplace country |
 | `keywords` | 12 product keywords | search terms (each costs 1 unit per platform) |
-| `platforms` | shopee, tiktok, lazada | |
+| `platforms` | shopee, tiktok | "lazada" also works; stopped 28 Dec 2026: 12 units a day, and only 1-3 of its products a day passed the price and sales limits. To bring it back, add it here and raise `max_calls` by 12 |
 | `brand_keywords` | tas torch, tas eiger, tas arei, tas bodypack, tas exsport | brand searches for the 🏷️ Pantauan merek section |
 | `brand_platforms` | shopee, tiktok | platforms for the brand searches |
 | `results_per_search` | 20 | products per search |
@@ -131,7 +131,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `other_platforms` | shopee, tiktok | platforms for those searches |
 | `other_price_min` | 5000 | lowest price (Rp) in that section |
 | `other_types` | sarung tangan | per category: type name -> words in the title |
-| `max_calls` | 66 | hard cap on Datapinter calls per run (now 12x3 + 5x2 + 8x2 = 62). Raise it when adding keywords, else the last searches are skipped |
+| `max_calls` | 54 | hard cap on Datapinter calls per run (now 12x2 + 5x2 + 8x2 = 50). Raise it when adding keywords, else the last searches are skipped |
 | `max_toko_lookups` | 12 | Tokopedia searches a day for the PC links of TikTok products (1 unit each; 0 = off) |
 | `seconds_between_calls` | 7 | stays under Datapinter's 10 calls/minute |
 | `price_min` / `price_max` | 50000 / 1500000 | price range (Rp) for the main report sections |
@@ -155,7 +155,7 @@ Changing the price range costs nothing: all products are still collected.
 ## Commands (PowerShell, from this folder)
 
 ```
-& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (62-74 units)
+& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (50-62 units)
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --report-only # report from stored data, no units
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --force       # collect again on a day that already collected
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --usage       # Datapinter calls today

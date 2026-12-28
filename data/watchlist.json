@@ -16,11 +16,10 @@
   ],
   "platforms": [
     "shopee",
-    "tiktok",
-    "lazada"
+    "tiktok"
   ],
   "results_per_search": 20,
-  "max_calls": 66,
+  "max_calls": 54,
   "seconds_between_calls": 7,
   "price_min": 50000,
   "price_max": 1500000,
