@@ -119,6 +119,7 @@ atau sandal yang jauh lebih besar tidak menggeser produk tas.
 3. Telegram menampilkan **satu produk per kategori**, semua kategori setiap hari. Yang dipilih
    adalah produk teratas dari bagian pertama yang ada isinya, dengan tanda bagiannya di depan
    (🚀 → 🆕 → 🌱 → 🏆). Produk yang jelas salah kategori dilewati.
+   "(belum dicari hari ini)" berarti pencariannya gagal atau belum jalan, bukan produknya tidak laku.
 4. **Jenis sarung tangan terlaris** (motor, gym, rumah tangga, dan lain-lain) dihitung dari
    kata yang pertama disebut di judul produk, jadi ini perkiraan.
 5. Produk yang juga ditemukan lewat kata kunci tas tetap ikut bagian tas.

@@ -282,8 +282,9 @@ OTHER_SECTIONS = [("rising", "🚀 Accelerating"), ("new", "🆕 New in the sear
 
 
 def other_data(today=None, per_section=3):
-    """The other categories on one day: [{keyword, products, sold, types, sections}].
+    """The other categories on one day: [{keyword, products, sold, types, sections, searched}].
 
+    searched: False when no search for it succeeded that day (skipped, failed, or a new keyword).
     sections: {"rising", "new", "fresh", "top"} -> at most per_section products each, by the
     same rules as the bags in report(); "top" holds the best sellers that are left."""
     today = today or con.execute("SELECT MAX(day) FROM snap").fetchone()[0]
@@ -319,6 +320,10 @@ def other_data(today=None, per_section=3):
             "url": url, "age": age, "share": share if share >= FRESH_SHARE else None,
             "ratio": hit[0] if hit else None, "accel": hit[1] if hit else None,
             "new": (p, i) not in known and (p, k) in searched_before and monthly >= 300})
+    try:
+        searched = {k for (k,) in con.execute("SELECT DISTINCT keyword FROM calls WHERE day_wib=? AND ok=1", (today,))}
+    except sqlite3.OperationalError:  # no call log yet
+        searched = set()
     out = []
     for k, items in found.items():
         items.sort(key=lambda x: x["monthly"], reverse=True)
@@ -342,7 +347,7 @@ def other_data(today=None, per_section=3):
                 n, sold = types.get(kind, (0, 0))
                 types[kind] = (n + 1, sold + x["monthly"])
         out.append({"keyword": k, "products": len(items), "sold": sum(x["monthly"] for x in items),
-                    "sections": sections,
+                    "sections": sections, "searched": bool(items) or k in searched,
                     "types": sorted(((name, n, sold) for name, (n, sold) in types.items()), key=lambda t: -t[2])})
     return out
 
@@ -355,7 +360,7 @@ def other_report(per_section=1):
     print("\n## Other categories (not bags; own section)")
     for c in other_data(per_section=per_section):
         if not c["products"]:
-            print(f"### {c['keyword']}: (no products today)")
+            print(f"### {c['keyword']}: " + ("(no products today)" if c["searched"] else "(NOT SEARCHED today)"))
             continue
         print(f"### {c['keyword']}: {c['products']} products, {c['sold']:,} sold in 30 days combined")
         if c["types"]:

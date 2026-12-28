@@ -154,7 +154,8 @@ Rules:
   under it. If that one clearly isn't in its category (search results are not exact), take
   the next one. Start the line with the icon the script puts before that product. Add
   📈 <ratio> when it says RISING, or "· rilis <n> hari lalu" when it says launched. A
-  category without products: "• <category>: (tidak ada hasil)". No price band and no 🎯 line here. Copy the "Jenis" line from "Best-selling types": the top 3 with
+  category without products: "• <category>: (tidak ada hasil)", or "(belum dicari hari ini)" when the script says
+  NOT SEARCHED (then we know nothing about its sales; draw no conclusion). No price band and no 🎯 line here. Copy the "Jenis" line from "Best-selling types": the top 3 with
   their numbers, without the words "terjual/30 hari"; skip it if the script has none. The PDF
   lists every category by itself, each with its own Naik Cepat, Baru di Hasil Pencarian,
   Baru & Laris and Terlaris, so never more than one here. The Ringkasan stays about bags;

@@ -467,10 +467,11 @@ def other_html(data):
             elif c["products"]:
                 parts.append(f"<h4>{e(title)} <span class='paren'>(belum ada hari ini)</span></h4>")
         # the category's name stays with its first section
-        head = (f"<h3>{e(kapital(c['keyword']))} <span>{c['products']} produk · "
-                f"{angka(c['sold'])} terjual/30 hari</span></h3>"
+        head = (f"<h3>{e(kapital(c['keyword']))} "
+                + (f"<span>{c['products']} produk · {angka(c['sold'])} terjual/30 hari</span>" if c["products"] else "") + "</h3>"
                 + (f"<p class='types'><b>Jenis terlaris:</b> {types}</p>" if types else ""))
-        first = parts.pop(0) if parts else "<p class='paren'>(tidak ada hasil hari ini)</p>"
+        none = "tidak ada hasil hari ini" if c["searched"] else "belum dicari hari ini"
+        first = parts.pop(0) if parts else f"<p class='paren'>({none})</p>"
         while parts and "<h4>" in first and "class='prod'" not in first:  # only "(belum ada)" lines so far
             first += parts.pop(0)
         out.append(f"<div class='cat'><div class='keep'>{head}{first}</div>{''.join(parts)}</div>")
