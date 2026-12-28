@@ -276,74 +276,97 @@ def product_type(title, types):
     return min(found)[1] if found else None
 
 
-def other_data(today=None, per_category=3):
-    """The other categories on one day: [{keyword, products, sold, types, items}].
+# The sections of each other category, in the bags' order: a product is only in the first that fits.
+OTHER_SECTIONS = [("rising", "Accelerating"), ("new", "New in the search results"),
+                  ("fresh", "Fresh & fast"), ("top", "Best sellers")]
 
-    items: at most per_category products: first those with rising sales (accel_signal),
-    then one new one (launched within FRESH_DAYS, >= 300 sold), then the best sellers."""
+
+def other_data(today=None, per_section=3):
+    """The other categories on one day: [{keyword, products, sold, types, sections}].
+
+    sections: {"rising", "new", "fresh", "top"} -> at most per_section products each, by the
+    same rules as the bags in report(); "top" holds the best sellers that are left."""
     today = today or con.execute("SELECT MAX(day) FROM snap").fetchone()[0]
     if not OTHER["keywords"] or not today:
         return []
     found = {k: [] for k in OTHER["keywords"]}
     hits = keyword_hits(today)
-    for p, i, title, price, monthly, url, created in con.execute(
-            "SELECT platform, product_id, title, price, monthly_sold, url, created_at FROM snap WHERE day=?", (today,)):
+    known = set(con.execute("SELECT DISTINCT platform, product_id FROM snap WHERE day<?", (today,)))
+    searched_before = set(con.execute("SELECT DISTINCT platform, keyword FROM seen WHERE day<?", (today,)))
+    for p, i, title, price, total, monthly, url, created in con.execute(
+            "SELECT platform, product_id, title, price, total_sold, monthly_sold, url, created_at "
+            "FROM snap WHERE day=?", (today,)):
         ranks = {k: r for k, r in hits.get((p, i), {}).items() if k in found}
         # cheaper listings are mostly packaging, fillers and variant prices
         if not ranks or price is None or price < (OTHER["price_min"] or 0):
             continue
+        k = min(ranks, key=lambda k: (ranks[k] or 0, k))
+        monthly = monthly or 0
         age = None
         if created:
             try:
                 age = (dt.date.fromisoformat(today) - dt.date.fromisoformat(created)).days
             except ValueError:
                 pass
+        if age is not None and not 0 <= age <= FRESH_DAYS:
+            age = None
+        share = monthly / total if total else 0
         series = con.execute("SELECT day, monthly_sold FROM snap WHERE platform=? AND product_id=? "
                              "AND monthly_sold IS NOT NULL AND day<=? ORDER BY day", (p, i, today)).fetchall()
         hit = accel_signal(series, today)
-        found[min(ranks, key=lambda k: (ranks[k] or 0, k))].append({
-            "platform": p, "product_id": i, "title": title or "", "price": price, "monthly": monthly or 0,
-            "url": url, "age": age, "ratio": hit[0] if hit else None, "accel": hit[1] if hit else None})
+        found[k].append({
+            "platform": p, "product_id": i, "title": title or "", "price": price, "monthly": monthly,
+            "url": url, "age": age, "share": share if share >= FRESH_SHARE else None,
+            "ratio": hit[0] if hit else None, "accel": hit[1] if hit else None,
+            "new": (p, i) not in known and (p, k) in searched_before and monthly >= 300})
     out = []
     for k, items in found.items():
         items.sort(key=lambda x: x["monthly"], reverse=True)
-        rising = sorted((x for x in items if x["ratio"]), key=lambda x: x["ratio"], reverse=True)
-        new = [x for x in items if x["age"] is not None and 0 <= x["age"] <= FRESH_DAYS and x["monthly"] >= 300]
-        picks, names = [], set()
-        for x in rising[:per_category] + new[:1] + items:
-            name = " ".join(re.findall(r"\w+", x["title"].lower())[:5])  # the same product from another seller
-            if name not in names and len(picks) < per_category:
-                names.add(name)
-                picks.append(x)
+        fresh = [x for x in items if x["monthly"] >= 300 and (x["age"] is not None or x["share"])]
+        ranked = {"rising": sorted((x for x in items if x["ratio"]), key=lambda x: -x["ratio"]),
+                  "new": [x for x in items if x["new"]],
+                  "fresh": sorted(fresh, key=lambda x: -x["monthly"] * (1 if x["age"] is not None else x["share"])),
+                  "top": items}
+        sections, names = {}, set()
+        for name, _ in OTHER_SECTIONS:
+            sections[name] = []
+            for x in ranked[name]:
+                start = " ".join(re.findall(r"\w+", x["title"].lower())[:5])  # the same product from another seller
+                if start not in names and len(sections[name]) < per_section:
+                    names.add(start)
+                    sections[name].append(x)
         types = {}
         for x in items:
             kind = product_type(x["title"], OTHER["types"].get(k, {}))
             if kind:
                 n, sold = types.get(kind, (0, 0))
                 types[kind] = (n + 1, sold + x["monthly"])
-        out.append({"keyword": k, "products": len(items), "sold": sum(x["monthly"] for x in items), "items": picks,
+        out.append({"keyword": k, "products": len(items), "sold": sum(x["monthly"] for x in items),
+                    "sections": sections,
                     "types": sorted(((name, n, sold) for name, (n, sold) in types.items()), key=lambda t: -t[2])})
     return out
 
 
-def other_report():
-    """Print the other categories for the agent."""
+def other_report(per_section=1):
+    """Print the other categories for the agent: the first product of each section (the PDF
+    lists them all by itself, so the prompt can stay short)."""
     if not OTHER["keywords"]:
         return
     print("\n## Other categories (not bags; own section)")
-    for c in other_data():
-        if not c["items"]:
+    for c in other_data(per_section=per_section):
+        if not c["products"]:
             print(f"### {c['keyword']}: (no products today)")
             continue
         print(f"### {c['keyword']}: {c['products']} products, {c['sold']:,} sold in 30 days combined")
         if c["types"]:
             print("Best-selling types (by the words in the titles): "
                   + "; ".join(f"{name} {sold:,} sold ({n} products)" for name, n, sold in c["types"][:5]))
-        for x in c["items"]:
-            age = f"  launched {x['age']}d ago" if x["age"] is not None and 0 <= x["age"] <= FRESH_DAYS else ""
-            rising = f"  RISING {x['accel'].split(';')[0].strip()}" if x["accel"] else ""
-            print(f"- {x['monthly']:,} sold/30d{rising}{age}  [{x['platform']}] {x['title'][:80]} "
-                  f"@ Rp{x['price']:,.0f} | {links(x['platform'], x['url'], x['title'], x['product_id'])}")
+        for name, label in OTHER_SECTIONS:
+            for x in c["sections"][name]:
+                age = f"  launched {x['age']}d ago" if x["age"] is not None else ""
+                rising = f"  RISING {x['accel'].split(';')[0].strip()}" if x["accel"] else ""
+                print(f"- {label}: {x['monthly']:,} sold/30d{rising}{age}  [{x['platform']}] {x['title'][:80]} "
+                      f"@ Rp{x['price']:,.0f} | {links(x['platform'], x['url'], x['title'], x['product_id'])}")
 
 
 def rupiah_short(n):

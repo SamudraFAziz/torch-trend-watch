@@ -149,12 +149,14 @@ Rules:
   repeat a product from an earlier section; that is fine there.
 - KATEGORI LAIN covers products that are not bags (kaos polos, dompet, sarung tangan,
   sandal pria, sarung pria, perlengkapan umroh, jam tangan, gantungan kunci). Pick the 4 most
-  interesting ones: first products marked RISING (add 📈 <ratio>), then "launched <n>d ago"
-  (add "· rilis <n> hari lalu"), then a best seller. Vary the categories from day to day.
+  interesting ones: first "Accelerating" (add 📈 <ratio>), then "New in the search results"
+  (add "· baru di hasil pencarian") or "Fresh & fast" (add "· rilis <n> hari lalu" when the
+  script says launched), then "Best sellers". Vary the categories from day to day.
   Skip a product that clearly isn't in its category (search results are not exact). No price
   band and no 🎯 line here. Copy the "Jenis" line from "Best-selling types": the top 3 with
   their numbers, without the words "terjual/30 hari"; skip it if the script has none. The PDF
-  lists every category by itself, so don't add more here. The Ringkasan stays about bags;
+  lists every category by itself, each with its own Naik Cepat, Baru di Hasil Pencarian,
+  Baru & Laris and Terlaris, so don't add more here. The Ringkasan stays about bags;
   mention another category there only when it matters to Torch (e.g. umroh gear).
 - Never list the same product twice: if a product already appears in an earlier
   section (NAIK CEPAT → BARU DI HASIL PENCARIAN → BARU & LARIS → SINYAL TREN),

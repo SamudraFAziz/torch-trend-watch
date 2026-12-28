@@ -331,6 +331,7 @@ async def find_toko_links(cfg, weekly):
         trends.report(10, *prices)
         if weekly:
             print(json.dumps(trends.weekly_data(*prices)))  # everything in the weekly PDF's tables
+        trends.other_report(per_section=3)  # and in the PDF's other categories; last, so looked up last
     todo = trends.toko_wanted(text.getvalue(), limit)
     if not todo:
         return None

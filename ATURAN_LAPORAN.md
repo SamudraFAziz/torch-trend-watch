@@ -113,9 +113,10 @@ Produk di luar tas, permintaan tim 28 Des 2026. Bagiannya terpisah supaya penjua
 atau sandal yang jauh lebih besar tidak menggeser produk tas.
 
 1. Harga **mulai Rp5.000**, tanpa batas atas. Yang lebih murah biasanya kemasan atau harga varian.
-2. Per kategori dipilih **maksimal 3 produk**: yang memenuhi aturan Naik Cepat, lalu satu
-   produk baru (rilis paling lama 180 hari, minimal 300 terjual), lalu yang terlaris.
-3. Telegram menampilkan **maksimal 4 produk** dari kategori berbeda. PDF menampilkan semua kategori.
+2. Di PDF, **setiap kategori punya bagian sendiri**: 🚀 Naik Cepat, 🆕 Baru di Hasil Pencarian,
+   🌱 Baru & Laris (aturannya sama dengan tas), dan 🏆 Terlaris (penjualan 30 hari tertinggi dari
+   sisanya). Maksimal **3 produk per bagian**, dan satu produk hanya muncul sekali.
+3. Telegram menampilkan **maksimal 4 produk** dari kategori berbeda, supaya pesannya tetap pendek.
 4. **Jenis sarung tangan terlaris** (motor, gym, rumah tangga, dan lain-lain) dihitung dari
    kata yang pertama disebut di judul produk, jadi ini perkiraan.
 5. Produk yang juga ditemukan lewat kata kunci tas tetap ikut bagian tas.

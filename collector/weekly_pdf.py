@@ -19,6 +19,7 @@ The HTML is printed to PDF with a headless Chromium-family browser: Microsoft Ed
 """
 import datetime
 import html
+import io
 import json
 import os
 import pathlib
@@ -171,8 +172,10 @@ td a { color: #175f5b; text-decoration: none; }
 .bul .thumb { width: 22mm; height: 22mm; }
 td.pr { display: flow-root; }
 .cat-head, .cat-head h2 { break-after: avoid; } /* never alone at the bottom of a page */
-.cat { break-inside: avoid; margin-top: 5mm; }
-.cat h3 { margin: 0 0 1mm; } .cat h3 span { color: #777; font-size: 8pt; font-weight: normal; }
+.cat { margin-top: 7mm; }
+.cat h4 { color: #175f5b; font-size: 9pt; margin: 3mm 0 1.5mm; break-after: avoid; }
+.cat h4 .paren { font-weight: normal; }
+.cat h3 { font-size: 13pt; margin: 0 0 1mm; padding-bottom: 1mm; border-bottom: .4mm solid #a9c23f; } .cat h3 span { color: #777; font-size: 8pt; font-weight: normal; }
 .cat .types { font-size: 8.5pt; color: #444; margin: 0 0 1.5mm; }
 .cat .grid { grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm; }
 .cat .prod { padding: 2.5mm; font-size: 8pt; } .cat .prod .nm { font-size: 8.5pt; }
@@ -250,6 +253,28 @@ def image_for(url):
 _PHOTOS = {}  # photo URL -> data: URI, or None when it could not be downloaded
 PHOTO_TIMEOUT = 10  # seconds per photo
 PHOTO_MAX_BYTES = 2_500_000
+PHOTO_PIXELS = 480  # longest side in the PDF; sharp at 32 mm
+
+
+def shrink_photo(kind, data):
+    """A smaller JPEG of a photo: with ~100 photos in a report the PDF would get too heavy
+    for a phone. The photo as it was if Pillow is missing or can't read it."""
+    try:
+        from PIL import Image
+        img = Image.open(io.BytesIO(data))
+        img.thumbnail((PHOTO_PIXELS, PHOTO_PIXELS))
+        if img.mode != "RGB":  # transparent parts become white, not black
+            img = img.convert("RGBA")
+            white = Image.new("RGB", img.size, "white")
+            white.paste(img, mask=img.getchannel("A"))
+            img = white
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=82)
+        if out.tell() < len(data):
+            return "image/jpeg", out.getvalue()
+    except Exception:
+        pass
+    return kind, data
 
 
 def fetch_photo(src):
@@ -260,6 +285,7 @@ def fetch_photo(src):
             data = r.read(PHOTO_MAX_BYTES + 1)
         if not kind.startswith("image/") or not data or len(data) > PHOTO_MAX_BYTES:
             return None
+        kind, data = shrink_photo(kind, data)
         return f"data:{kind};base64,{base64.b64encode(data).decode()}"
     except Exception:
         return None
@@ -407,41 +433,58 @@ def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk l
     return "\n".join(out)
 
 
+OTHER_TITLES = {"rising": "🚀 Naik Cepat", "new": "🆕 Baru di Hasil Pencarian", "fresh": "🌱 Baru & Laris", "top": "🏆 Terlaris"}
+
+
+def other_card(x):
+    """One product of an other category."""
+    notes = []
+    if x["ratio"]:
+        notes.append(f"<span class='up'>Naik {x['ratio']:.1f}x</span>".replace(".", ","))
+    if x["age"] is not None:
+        notes.append(f"rilis {x['age']} hari lalu")
+    elif x["share"]:
+        notes.append(f"{x['share']:.0%} penjualannya di 30 hari terakhir")
+    url = trends.short_url(x["url"]) or ""
+    pc = trends.pc_url(x["url"], x["title"]) if x["platform"] == "tiktok" else None
+    return (f"<div class='prod'>{thumb(url)}<div class='nm'><a href='{e(url)}'>{e(potong(x['title'], 60))}</a></div>"
+            f"<div class='meta'>{e(PLATFORM.get(x['platform'], x['platform']))} · {rp(x['price'])}</div>"
+            f"<div>{angka(x['monthly'])} terjual/30 hari</div>"
+            + (f"<div>{' · '.join(notes)}</div>" if notes else "") + toko_link(pc).replace("<br>", "", 1) + "</div>")
+
+
 def other_html(data):
-    """The other categories (dompet, sandal, ...): each with its best products. From the
-    database, not from the agent's text, which only names a few of them."""
+    """The other categories (dompet, sandal, ...), each with the same sections as the bags. From
+    the database, not from the agent's text, which only names a few of the products."""
     out = []
     for c in data:
-        cards = []
-        for x in c["items"]:
-            notes = []
-            if x["ratio"]:
-                notes.append(f"<span class='up'>Naik {x['ratio']:.1f}x</span>".replace(".", ","))
-            if x["age"] is not None and 0 <= x["age"] <= trends.FRESH_DAYS:
-                notes.append(f"rilis {x['age']} hari lalu")
-            url = trends.short_url(x["url"]) or ""
-            pc = trends.pc_url(x["url"], x["title"]) if x["platform"] == "tiktok" else None
-            cards.append(f"<div class='prod'>{thumb(url)}<div class='nm'><a href='{e(url)}'>{e(potong(x['title'], 60))}</a></div>"
-                         f"<div class='meta'>{e(PLATFORM.get(x['platform'], x['platform']))} · {rp(x['price'])}</div>"
-                         f"<div>{angka(x['monthly'])} terjual/30 hari</div>"
-                         + (f"<div>{' · '.join(notes)}</div>" if notes else "") + toko_link(pc).replace("<br>", "", 1) + "</div>")
         types = " · ".join(f"{e(name)} {angka(sold)}" for name, _, sold in c["types"][:5])
-        out.append(f"<div class='cat'><h3>{e(kapital(c['keyword']))} <span>{c['products']} produk · "
-                   f"{angka(c['sold'])} terjual/30 hari</span></h3>"
-                   + (f"<p class='types'><b>Jenis terlaris:</b> {types}</p>" if types else "")
-                   + (f"<div class='grid'>{''.join(cards)}</div>" if cards else "<p class='paren'>(tidak ada hasil hari ini)</p>")
-                   + "</div>")
+        parts = []
+        for name, title in OTHER_TITLES.items():
+            cards = "".join(other_card(x) for x in c["sections"][name])
+            if cards:
+                parts.append(f"<div class='keep'><h4>{e(title)}</h4><div class='grid'>{cards}</div></div>")
+            elif c["products"]:
+                parts.append(f"<h4>{e(title)} <span class='paren'>(belum ada hari ini)</span></h4>")
+        # the category's name stays with its first section
+        head = (f"<h3>{e(kapital(c['keyword']))} <span>{c['products']} produk · "
+                f"{angka(c['sold'])} terjual/30 hari</span></h3>"
+                + (f"<p class='types'><b>Jenis terlaris:</b> {types}</p>" if types else ""))
+        first = parts.pop(0) if parts else "<p class='paren'>(tidak ada hasil hari ini)</p>"
+        while parts and "<h4>" in first and "class='prod'" not in first:  # only "(belum ada)" lines so far
+            first += parts.pop(0)
+        out.append(f"<div class='cat'><div class='keep'>{head}{first}</div>{''.join(parts)}</div>")
     if not out:
         return ""
     low = trends.OTHER["price_min"]
     return ("<div class='cat-head'><h2>Kategori Lain</h2><p class='chart-sub'>Produk di luar tas, Shopee dan TikTok Shop"
-            + (f", harga mulai {rp(low)}" if low else "") + ". Urutan: yang sedang naik, yang baru, lalu yang terlaris. "
-            "Jenis dihitung dari kata di judul produk.</p></div>" + "\n".join(out))
+            + (f", harga mulai {rp(low)}" if low else "") + ". Aturan tiap bagian sama dengan tas; satu produk hanya "
+            "muncul sekali. Jenis dihitung dari kata di judul produk.</p></div>" + "\n".join(out))
 
 
 def other_section(day):
     data = trends.other_data(day)
-    prefetch_photos([x["url"] for c in data for x in c["items"]])
+    prefetch_photos([x["url"] for c in data for items in c["sections"].values() for x in items])
     return other_html(data)
 
 
