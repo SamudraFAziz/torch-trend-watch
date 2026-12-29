@@ -270,7 +270,8 @@ def shrink_photo(kind, data):
             img = white
         out = io.BytesIO()
         img.save(out, "JPEG", quality=82)
-        if out.tell() < len(data):
+        # the browser stores any other format (TikTok sends WebP) unpacked, ~10x larger
+        if kind != "image/jpeg" or out.tell() < len(data):
             return "image/jpeg", out.getvalue()
     except Exception:
         pass
@@ -874,6 +875,9 @@ def check_report(text, day=None):
     text, number_fixes = fix_numbers(text, day)
     for f in number_fixes:
         print(f"# NUMBER FIXED (use the right value in your reply): {f}")
+    if link_fixes or number_fixes:  # 29 Dec: the agent saw the fix but sent its old text
+        print(f"# CORRECTED REPORT: send exactly the text between the lines as your reply\n"
+              f"----------\n{text.strip()}\n----------")
     return text
 
 

@@ -18,8 +18,10 @@ run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 2. The collector searches each keyword on each platform (12 keywords x 2 platforms
    + 5 brands x 2 platforms + 8 other categories x 2 platforms = 50 Datapinter calls), saves every search as soon as it arrives, and prints a
    trend report. If the connection drops (e.g. HTTP 504) it reconnects and
-   goes on with the next search; a failed call is not retried. It gives up after 4
-   failures in a row or 40 minutes.
+   goes on with the next search. It gives up after 4
+   failures in a row or 40 minutes. Three minutes after the last search it tries the
+   failed and empty ones once more (at most `max_retries`; a platform that fails twice
+   in a row is left alone).
 3. The Hermes agent turns that report into a short Indonesian message (SKILL.md)
    and Hermes sends it to Telegram.
 
@@ -131,6 +133,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `other_platforms` | shopee, tiktok | platforms for those searches |
 | `other_price_min` | 5000 | lowest price (Rp) in that section |
 | `other_types` | sarung tangan | per category: type name -> words in the title |
+| `max_retries` | 15 | second tries per run for searches that failed or gave 0 products, one unit each |
 | `max_calls` | 54 | hard cap on Datapinter calls per run (now 12x2 + 5x2 + 8x2 = 50). Raise it when adding keywords, else the last searches are skipped |
 | `max_toko_lookups` | 12 | Tokopedia searches a day for the PC links of TikTok products (1 unit each; 0 = off) |
 | `seconds_between_calls` | 7 | stays under Datapinter's 10 calls/minute |
@@ -155,7 +158,7 @@ Changing the price range costs nothing: all products are still collected.
 ## Commands (PowerShell, from this folder)
 
 ```
-& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (50-62 units)
+& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (50-77 units)
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --report-only # report from stored data, no units
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --force       # collect again on a day that already collected
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --usage       # Datapinter calls today

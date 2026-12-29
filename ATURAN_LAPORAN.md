@@ -19,7 +19,8 @@ Kalau salah satu file itu diubah, perbarui juga dokumen ini.
   TikTok** (16 pencarian), paling akhir, jadi pantauan tas tidak terganggu.
 - Total **50 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
   terlaris) dan memakai sekitar 1 unit Datapinter. Kuotanya 100 unit per hari, dan bot
-  dibatasi maksimal 54 pencarian, ditambah maksimal 12 untuk link Tokopedia.
+  dibatasi maksimal 54 pencarian, ditambah maksimal 12 untuk link Tokopedia
+  dan maksimal 15 untuk mengulang pencarian yang gagal atau kosong (sekali, di akhir).
 - Semua produk yang ditemukan disimpan sebagai **snapshot** hari itu. Angka utama yang
   dipakai adalah **"terjual 30 hari"**, yaitu perkiraan dari marketplace.
 - **Rentang harga utama: Rp50.000 – Rp1.500.000.** Ini segmen pesaing langsung Torch.

@@ -67,6 +67,8 @@ import trends  # noqa: E402
 DATA_DIR = trends.DATA_DIR
 MAX_FAILS_IN_ROW = 4  # give up the collection after this many failed searches in a row
 COLLECT_MAX_SECONDS = 2400  # ... or after this long (Hermes stops the script after an hour)
+RETRY_WAIT = 180  # seconds before the second try of searches that failed or came back empty
+RETRY_FAILS = 2  # in the second try, leave a platform alone after this many failures in a row
 CALL_TIMEOUT = 180  # seconds one Datapinter search may take (normally a few seconds)
 DAILY_UNITS = 100  # Datapinter's daily quota (one unit per search call)
 UNIT_RESERVE = 5  # never plan calls into the last few units of the day
@@ -96,6 +98,7 @@ DEFAULT_WATCHLIST = {
         "bayi/anak": ["bayi", "baby", "anak"]}},
     "results_per_search": 20,
     "max_calls": 54,
+    "max_retries": 15,  # second tries per run, one unit each
     "seconds_between_calls": 7,
     "max_toko_lookups": 12,  # Tokopedia searches a day for the PC links of TikTok products (0: off)
     "price_min": 50000,     # report focus range (Rp); products outside it are shown
@@ -240,16 +243,19 @@ async def collect(cfg, show_keys=False):
     # last, so a small budget (max_calls, units already used) cuts these and not the bags
     jobs += [(p, k) for k in cfg.get("other_keywords", []) for p in cfg.get("other_platforms", [])]
     jobs = jobs[: cfg["max_calls"]]
-    st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False, "fails": 0}
+    st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False, "fails": 0,
+          "jobs": jobs, "empty": {}, "found": set(), "down": {}, "second": False}
     started = time.time()
     seen_keys = set()
 
     async def run_session():
-        """Work through jobs from st['next']; each search is saved as soon as it arrives."""
+        """Work through st['jobs'] from st['next']; each search is saved as soon as it arrives."""
         async with datapinter_session() as s:
-            while st["next"] < len(jobs) and not st["stop"]:
-                platform, keyword = jobs[st["next"]]
-                st["next"] += 1  # never retry a call: a failed call may still cost a unit
+            while st["next"] < len(st["jobs"]) and not st["stop"]:
+                platform, keyword = st["jobs"][st["next"]]
+                st["next"] += 1  # a failed call may still cost a unit: only second_try() repeats it
+                if st["second"] and st["down"].get(platform, 0) >= RETRY_FAILS:
+                    continue
                 if st["calls"]:
                     await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
                 name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
@@ -263,6 +269,8 @@ async def collect(cfg, show_keys=False):
                 except Exception as e:  # error on this call; the connection may also be broken
                     log_call(name, keyword, False)
                     st["log"].append(f"{platform}/{keyword}: ERROR {e or type(e).__name__}")
+                    st["empty"][(platform, keyword)] = "error"
+                    st["down"][platform] = st["down"].get(platform, 0) + 1
                     raise
                 st["fails"] = 0  # the connection works
                 is_error = getattr(res, "isError", getattr(res, "is_error", False))  # field name differs across mcp versions
@@ -270,6 +278,8 @@ async def collect(cfg, show_keys=False):
                 text = " ".join(getattr(c, "text", "") for c in res.content)
                 if is_error:
                     st["log"].append(f"{platform}/{keyword}: ERROR {text[:200]}")
+                    st["empty"][(platform, keyword)] = "error"
+                    st["down"][platform] = st["down"].get(platform, 0) + 1
                     if any(w in text.lower() for w in ("quota", "limit", "allowance", "exhaust")):
                         st["log"].append("Stopping early: Datapinter quota/limit reached.")
                         st["stop"] = True
@@ -290,22 +300,53 @@ async def collect(cfg, show_keys=False):
                 st["ok"] += ok
                 st["bad"].extend(bad)
                 st["log"].append(f"{platform}/{keyword}: {len(got)} products")
+                st["down"][platform] = 0
+                if got:
+                    st["found"].add(keyword)
+                    st["empty"].pop((platform, keyword), None)
+                else:
+                    st["empty"][(platform, keyword)] = "0 products"
 
-    while st["next"] < len(jobs) and not st["stop"]:
-        try:
-            await run_session()
-        except BaseException as e:  # connection dropped (e.g. HTTP 504): reconnect and continue
-            if isinstance(e, (KeyboardInterrupt, SystemExit)):
-                raise
-            # Count failures in a row, not in total: on 25 and 27 Dec only Shopee's searches
-            # failed, and giving up after 3 in total left the report empty.
-            st["fails"] += 1
-            if st["fails"] >= MAX_FAILS_IN_ROW or time.time() - started > COLLECT_MAX_SECONDS:
-                st["log"].append(f"Connection failed {st['fails']} times in a row ({e!r:.150}); gave up, "
-                                 f"{len(jobs) - st['next']} searches skipped.")
-                break
-            st["log"].append(f"Connection error ({e!r:.150}); reconnecting.")
-            await asyncio.sleep(15)
+    async def work():
+        while st["next"] < len(st["jobs"]) and not st["stop"]:
+            try:
+                await run_session()
+            except BaseException as e:  # connection dropped (e.g. HTTP 504): reconnect and continue
+                if isinstance(e, (KeyboardInterrupt, SystemExit)):
+                    raise
+                # Count failures in a row, not in total: on 25 and 27 Dec only Shopee's searches
+                # failed, and giving up after 3 in total left the report empty.
+                st["fails"] += 1
+                if st["fails"] >= MAX_FAILS_IN_ROW or time.time() - started > COLLECT_MAX_SECONDS:
+                    st["log"].append(f"Connection failed {st['fails']} times in a row ({e!r:.150}); gave up, "
+                                     f"{len(st['jobs']) - st['next']} searches skipped.")
+                    break
+                st["log"].append(f"Connection error ({e!r:.150}); reconnecting.")
+                await asyncio.sleep(15)
+
+    async def second_try():
+        """Repeat, once, the searches that failed or came back empty: on 29 Dec Shopee stopped
+        answering halfway, and TikTok gave 0 products for a keyword that normally has them."""
+        used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?",
+                                  (datetime.datetime.now(WIB).date().isoformat(),)).fetchone()[0]
+        limit = min(cfg["max_retries"], DAILY_UNITS - UNIT_RESERVE - used)
+        # keywords without any product first; sorted() keeps the order for the rest
+        todo = sorted(st["empty"], key=lambda job: job[1] in st["found"])[:max(limit, 0)]
+        if not todo or st["stop"] or time.time() - started + RETRY_WAIT > COLLECT_MAX_SECONDS:
+            return
+        await asyncio.sleep(RETRY_WAIT)
+        st.update(jobs=todo, next=0, fails=0, down={}, second=True)
+        st["log"].append(f"Second try for {len(todo)} searches that failed or were empty:")
+        await work()
+        st["log"].append(f"Second try: {sum(job not in st['empty'] for job in todo)} of {len(todo)} now have products.")
+
+    await work()
+    for job in jobs[st["next"]:]:  # gave up, or the quota ran out
+        st["empty"].setdefault(job, "skipped")
+    if st["empty"]:
+        await second_try()
+        left = ", ".join(f"{p}/{k} ({why})" for (p, k), why in st["empty"].items())
+        st["log"].append(f"STILL WITHOUT DATA: {left}" if left else "ALL SEARCHES HAVE DATA after the second try.")
     return st
 
 

@@ -190,7 +190,8 @@ Rules:
      Telegram report exactly as you will send it (title to footer, same text). Write the
      report first, then the file, then reply with that same report. The PDF opens with it.
   2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It prints the PDF path
-     (and "# LINK FIXED" / "# NUMBER FIXED" lines: fix those values in your reply).
+     (and "# LINK FIXED" / "# NUMBER FIXED" lines: fix those values in your reply;
+     when it prints "# CORRECTED REPORT", your reply is that text, not your first version).
   3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
      code block) so Telegram attaches the PDF. If step 1 or 2 fails, still attach the
      data-only PDF path. If the script printed "# WEEKLY PDF: failed", attach nothing.
@@ -204,7 +205,8 @@ Rules:
   1. Write your report first. Then write_file that path with your full Telegram report
      exactly as you will send it (title to footer, same text, plain text, no JSON).
   2. Run the "# DAILY PDF build command" exactly as printed. It prints the PDF path
-     (and "# LINK FIXED" / "# NUMBER FIXED" lines: fix those values in your reply).
+     (and "# LINK FIXED" / "# NUMBER FIXED" lines: fix those values in your reply;
+     when it prints "# CORRECTED REPORT", your reply is that text, not your first version).
   3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
      code block) so Telegram attaches the PDF. If step 1 or 2 fails, attach nothing.
   Mention it in one line before the footer: "📎 Laporan hari ini (PDF) terlampir."
@@ -233,8 +235,11 @@ Rules:
   competitor (Eiger, Bodypack, Exsport, Arei, Consina...), say so.
 - Footer: number of products in the snapshot (the script's "Snapshot <day>: N
   products" line, not the number of items you listed), "Datapinter units used
-  today" from the script, and any collection errors (e.g. a platform/keyword with
-  0 products, connection errors). If the script says it was a test / report-only
+  today" from the script, and what is missing: only the searches in the
+  collection log's "STILL WITHOUT DATA" line, short and grouped (e.g. "Shopee: semua merek
+  tidak ada data"). Without that line write
+  "tanpa error", also when a second try was needed; but always name a failed collection or a
+  reached quota. If the script says it was a test / report-only
   run, add "(data <snapshot day>)".
 
 Never call Datapinter tools yourself (no search, no product detail): every call costs
