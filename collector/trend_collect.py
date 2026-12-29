@@ -240,14 +240,35 @@ async def check():
     print(f"Datapinter connection OK: {len(tools.tools)} tools (no units used)")
 
 
-async def collect(cfg, show_keys=False):
-    import anyio
-
+def search_jobs(cfg):
+    """Every search of a full run, in order: [(platform, keyword), ...]."""
     jobs = [(p, k) for k in cfg["keywords"] for p in cfg["platforms"]]
     jobs += [(p, k) for k in cfg.get("brand_keywords", []) for p in cfg.get("brand_platforms", [])]
     # last, so a small budget (max_calls, units already used) cuts these and not the bags
     jobs += [(p, k) for k in cfg.get("other_keywords", []) for p in cfg.get("other_platforms", [])]
-    jobs = jobs[: cfg["max_calls"]]
+    return jobs
+
+
+def still_missing(cfg, day):
+    """The searches of `day` without products, from the stored data and the call log.
+
+    A report-only run has no collection log: on 29 Dec the repeated report said "tanpa error"
+    although 16 Shopee searches had failed that morning."""
+    have = set(trends.con.execute("SELECT DISTINCT platform, keyword FROM seen WHERE day=?", (day,)))
+    last = dict(((tool, k), ok) for tool, k, ok in trends.con.execute(
+        "SELECT tool, keyword, ok FROM calls WHERE day_wib=? ORDER BY rowid", (day,)))
+    out = []
+    for p, k in search_jobs(cfg):
+        if (p, k) not in have:
+            ok = last.get((tool_call(p, k, cfg["country"], 1)[0], k))
+            out.append(f"{p}/{k} ({'skipped' if ok is None else '0 products' if ok else 'error'})")
+    return out
+
+
+async def collect(cfg, show_keys=False):
+    import anyio
+
+    jobs = search_jobs(cfg)[: cfg["max_calls"]]
     st = {"rows": [], "log": [], "calls": 0, "next": 0, "ok": 0, "bad": [], "stop": False, "fails": 0,
           "jobs": jobs, "empty": {}, "found": set(), "down": {}, "second": False}
     started = time.time()
@@ -537,6 +558,11 @@ def main():
     today = datetime.datetime.now(WIB).date().isoformat()
     used = trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
     print(f"# Datapinter units used today (WIB): {used} of {DAILY_UNITS}")
+    if report_only:
+        day = today if used else trends.con.execute("SELECT MAX(day) FROM snap").fetchone()[0]
+        left = still_missing(cfg, day) if day else []
+        if left:
+            print(f"- STILL WITHOUT DATA (collection of {day}): {', '.join(left)}")
     login_status()
     trends.report(10, cfg.get("price_min"), cfg.get("price_max"), cfg.get("brand_keywords", []))
     if is_weekly:

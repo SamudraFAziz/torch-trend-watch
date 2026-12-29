@@ -171,7 +171,8 @@ td a { color: #175f5b; text-decoration: none; }
 .bul li.wi { list-style: none; margin-left: -5mm; }
 .bul .thumb { width: 22mm; height: 22mm; }
 td.pr { display: flow-root; }
-.cat-head, .cat-head h2 { break-after: avoid; } /* never alone at the bottom of a page */
+.cat-head { break-inside: avoid; } /* the title and its definitions stay together */
+.cat h3, .cat .types, .cat .paren:not(:last-child) { break-after: avoid; } /* never alone at the bottom of a page */
 .def { color: #666; font-size: 8pt; line-height: 1.4; margin: -1mm 0 2.5mm; break-after: avoid; }
 .defs { background: #eef8f1; border-left: 1.6mm solid #175f5b; padding: 3mm 5mm; font-size: 8.8pt; line-height: 1.45; break-inside: avoid; }
 .defs b { color: #175f5b; } .defs p { margin: 1.2mm 0 0; }
@@ -501,16 +502,15 @@ def other_html(data):
             cards = "".join(other_card(n, x, name) for n, x in enumerate(c["sections"][name], 1))
             if cards or c["products"]:
                 cards = f"<div class='grid'>{cards}</div>" if cards else "<p class='paren'>(belum ada hari ini)</p>"
-                parts.append(f"<div class='keep'><div class='sec'>{e(title.upper())}</div>{cards}</div>")
-        # the category's name stays with its first section
+                parts.append(f"<div class='sec'>{e(title.upper())}</div>{cards}")
+        # Headings stay with what follows (break-after in the CSS), but cards may go on to the next
+        # page: as one unbreakable block they left a page almost empty (29 Dec).
         head = (f"<h3>{e(kapital(c['keyword']))} "
                 + (f"<span>{c['products']} produk · {angka(c['sold'])} terjual/30 hari</span>" if c["products"] else "") + "</h3>"
                 + (f"<p class='types'><b>Jenis terlaris:</b> {types}</p>" if types else ""))
         none = "tidak ada hasil hari ini" if c["searched"] else "belum dicari hari ini"
-        first = parts.pop(0) if parts else f"<p class='paren'>({none})</p>"
-        while parts and "class='grid'" not in first:  # only "(belum ada)" sections so far
-            first += parts.pop(0)
-        out.append(f"<div class='cat'><div class='keep'>{head}{first}</div>{''.join(parts)}</div>")
+        body = "".join(parts) or f"<p class='paren'>({none})</p>"
+        out.append(f"<div class='cat'>{head}{body}</div>")
     if not out:
         return ""
     low = trends.OTHER["price_min"]
@@ -921,10 +921,22 @@ def check_report(text, day=None):
     text, number_fixes = fix_numbers(text, day)
     for f in number_fixes:
         print(f"# NUMBER FIXED (use the right value in your reply): {f}")
-    if link_fixes or number_fixes:  # 29 Dec: the agent saw the fix but sent its old text
-        print(f"# CORRECTED REPORT: send exactly the text between the lines as your reply\n"
-              f"----------\n{text.strip()}\n----------")
+    global FINAL_REPLY
+    FINAL_REPLY = text
     return text
+
+
+FINAL_REPLY = ""
+
+
+def print_result(pdf):
+    """The PDF path and, always, the complete reply to send. It used to be printed only after a
+    correction, but on 29 Dec the agent twice sent its own uncorrected text."""
+    print(pdf)
+    text = "\n".join(ln for ln in FINAL_REPLY.splitlines() if not ln.strip().startswith("MEDIA:")).strip()
+    if text:
+        print(f"# FINAL REPLY: your reply is exactly the text between the lines, nothing else\n"
+              f"----------\n{text}\n\nMEDIA:{pdf}\n----------")
 
 
 def read_chat(path):
@@ -984,9 +996,9 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) > 2 and sys.argv[1] == "--from-cron":
         # weekly_pdf.py --from-cron <cron output .md>: rebuild with the Telegram report in it
-        print(build(narrative_from_cron(sys.argv[2])))
+        print_result(build(narrative_from_cron(sys.argv[2])))
     elif len(sys.argv) > 1 and sys.argv[1] == "--daily":
         # weekly_pdf.py --daily <report file> <YYYY-MM-DD>
-        print(build_daily(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else datetime.date.today().isoformat()))
+        print_result(build_daily(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else datetime.date.today().isoformat()))
     else:
-        print(build(sys.argv[1] if len(sys.argv) > 1 else None))
+        print_result(build(sys.argv[1] if len(sys.argv) > 1 else None))

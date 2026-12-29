@@ -105,8 +105,9 @@ PDF is printed, the report is checked against the database:
 - for each product with a link: its price, price band and "terjual 30 hari";
 - the footer's product count and units used today.
 
-Wrong values are fixed in the PDF and printed as `# LINK FIXED` / `# NUMBER FIXED` lines,
-so the agent can use the right values in its Telegram message. Not checked: ratios
+Wrong values are fixed in the PDF and printed as `# LINK FIXED` / `# NUMBER FIXED` lines.
+The command then prints the whole corrected report as `# FINAL REPLY`, which the agent sends
+as its Telegram message. Not checked: ratios
 (2,2x), per-day paces, release days and the weekly "a → b" sales figures.
 
 The PDF is printed by a headless browser: Microsoft Edge on Windows (comes with it),

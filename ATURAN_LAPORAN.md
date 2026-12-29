@@ -135,7 +135,7 @@ atau sandal yang jauh lebih besar tidak menggeser produk tas.
   mengulang.
 - Kalau sebuah bagian kosong, ditulis "(belum ada hari ini)".
 - **Footer:** jumlah produk · unit Datapinter terpakai hari ini · error (atau
-  "tanpa error").
+  "tanpa error"). Laporan ulang di hari yang sama tetap menyebut pencarian yang gagal pagi itu.
 - Kalau ada peringatan login Datapinter, peringatan itu ditaruh paling atas, tepat di
   bawah judul.
 

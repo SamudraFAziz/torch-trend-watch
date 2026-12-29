@@ -39,9 +39,8 @@ Indonesian** (Bahasa Indonesia, casual-professional). Telegram here shows plain
 text: **no Markdown at all** — no `#`, no `**bold**`, no `[text](url)` links,
 no tables. Paste URLs bare, exactly as the script gives them (already shortened).
 Copy every digit of a link from the script output; one changed digit opens an empty
-page. The PDF command checks links, prices, bands, "terjual 30 hari" and the footer:
-for each "# LINK FIXED" or "# NUMBER FIXED ... wrong -> right" line it prints, use the
-right value in your Telegram reply.
+page. The PDF command checks links, prices, bands, "terjual 30 hari" and the footer,
+and prints the corrected report as "# FINAL REPLY": that text is your Telegram reply.
 TikTok products have a second link in the script output, "Tokopedia (PC): <url>"
 (TikTok's own link only opens on a phone). Put it on its own line right under the
 item's 🔗 line: "💻 Tokopedia (PC): <url>", copied exactly. Shopee items
@@ -189,13 +188,13 @@ Rules:
      prices compare).
      After the JSON, in the same file, add a line `=== CHAT ===` and then your full
      Telegram report exactly as you will send it (title to footer, same text). Write the
-     report first, then the file, then reply with that same report. The PDF opens with it.
-  2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It prints the PDF path
-     (and "# LINK FIXED" / "# NUMBER FIXED" lines: fix those values in your reply;
-     when it prints "# CORRECTED REPORT", your reply is that text, not your first version).
-  3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
-     code block) so Telegram attaches the PDF. If step 1 or 2 fails, still attach the
-     data-only PDF path. If the script printed "# WEEKLY PDF: failed", attach nothing.
+     report first, then the file. The PDF opens with it.
+  2. Run the "# WEEKLY PDF rebuild command" exactly as printed. It checks and corrects
+     links and numbers, then prints the PDF path and "# FINAL REPLY".
+  3. Your reply is exactly the text between the two lines under "# FINAL REPLY", copied
+     unchanged, including its last line `MEDIA:<pdf path>` (that attaches the PDF). Do not
+     send your own first version: it may still have the mistakes. If step 1 or 2 fails, send your
+     report and end it with one line `MEDIA:<path of the data-only PDF>` (no quotes, no code block). If the script printed "# WEEKLY PDF: failed", attach nothing.
   Mention it in one line before the footer: "📎 Laporan lengkap mingguan (PDF) terlampir."
   Use exactly two tool calls for the PDF: write_file for the narrative file, then the rebuild
   command in the terminal. Do NOT check or verify anything else (no python -c, no
@@ -205,11 +204,12 @@ Rules:
   i.e. on days without the weekly PDF): attach today's report as a PDF too.
   1. Write your report first. Then write_file that path with your full Telegram report
      exactly as you will send it (title to footer, same text, plain text, no JSON).
-  2. Run the "# DAILY PDF build command" exactly as printed. It prints the PDF path
-     (and "# LINK FIXED" / "# NUMBER FIXED" lines: fix those values in your reply;
-     when it prints "# CORRECTED REPORT", your reply is that text, not your first version).
-  3. End your reply with one line `MEDIA:<pdf path>` (no spaces, no quotes, not in a
-     code block) so Telegram attaches the PDF. If step 1 or 2 fails, attach nothing.
+  2. Run the "# DAILY PDF build command" exactly as printed. It checks and corrects
+     links and numbers, then prints the PDF path and "# FINAL REPLY".
+  3. Your reply is exactly the text between the two lines under "# FINAL REPLY", copied
+     unchanged, including its last line `MEDIA:<pdf path>` (that attaches the PDF). Do not
+     send your own first version: it may still have the mistakes. If step 1 or 2 fails, send your
+     report without a PDF.
   Mention it in one line before the footer: "📎 Laporan hari ini (PDF) terlampir."
   Use exactly two tool calls, as for the weekly PDF, and verify nothing else.
 - Your final reply is ALWAYS the Telegram report in the format above, never a note
@@ -237,7 +237,7 @@ Rules:
 - Footer: number of products in the snapshot (the script's "Snapshot <day>: N
   products" line, not the number of items you listed), "Datapinter units used
   today" from the script, and what is missing: only the searches in the
-  collection log's "STILL WITHOUT DATA" line, short and grouped (e.g. "Shopee: semua merek
+  script's "STILL WITHOUT DATA" line (report-only runs print it too), short and grouped (e.g. "Shopee: semua merek
   tidak ada data"). Without that line write
   "tanpa error", also when a second try was needed; but always name a failed collection or a
   reached quota. If the script says it was a test / report-only
