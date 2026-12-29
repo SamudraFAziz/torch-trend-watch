@@ -118,6 +118,8 @@ atau sandal yang jauh lebih besar tidak menggeser produk tas.
 2. Di PDF, **setiap kategori punya bagian sendiri**: 🚀 Naik Cepat, 🆕 Baru di Hasil Pencarian,
    🌱 Baru & Laris (aturannya sama dengan tas), dan 🏆 Terlaris (penjualan 30 hari tertinggi dari
    sisanya). Maksimal **3 produk per bagian**, dan satu produk hanya muncul sekali.
+   Arti tiap bagian ditulis di PDF (`SECTION_MEANING` di `weekly_pdf.py`): ubah juga di sana kalau aturannya berubah.
+   Kartunya sama dengan kartu tas, tanpa baris 💡 dan 🎯 (keduanya ditulis AI, hanya untuk tas).
 3. Telegram menampilkan **satu produk per kategori**, semua kategori setiap hari. Yang dipilih
    adalah produk teratas dari bagian pertama yang ada isinya, dengan tanda bagiannya di depan
    (🚀 → 🆕 → 🌱 → 🏆). Produk yang jelas salah kategori dilewati.

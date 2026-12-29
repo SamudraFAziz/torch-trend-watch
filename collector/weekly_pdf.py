@@ -172,14 +172,14 @@ td a { color: #175f5b; text-decoration: none; }
 .bul .thumb { width: 22mm; height: 22mm; }
 td.pr { display: flow-root; }
 .cat-head, .cat-head h2 { break-after: avoid; } /* never alone at the bottom of a page */
-.cat { margin-top: 7mm; }
-.cat h4 { color: #175f5b; font-size: 9pt; margin: 3mm 0 1.5mm; break-after: avoid; }
-.cat h4 .paren { font-weight: normal; }
-.cat h3 { font-size: 13pt; margin: 0 0 1mm; padding-bottom: 1mm; border-bottom: .4mm solid #a9c23f; } .cat h3 span { color: #777; font-size: 8pt; font-weight: normal; }
-.cat .types { font-size: 8.5pt; color: #444; margin: 0 0 1.5mm; }
-.cat .grid { grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm; }
-.cat .prod { padding: 2.5mm; font-size: 8pt; } .cat .prod .nm { font-size: 8.5pt; }
-.cat .thumb { display: block; width: 100%; height: 32mm; object-fit: contain; margin-bottom: 1.5mm; }
+.def { color: #666; font-size: 8pt; line-height: 1.4; margin: -1mm 0 2.5mm; break-after: avoid; }
+.defs { background: #eef8f1; border-left: 1.6mm solid #175f5b; padding: 3mm 5mm; font-size: 8.8pt; line-height: 1.45; break-inside: avoid; }
+.defs b { color: #175f5b; } .defs p { margin: 1.2mm 0 0; }
+.cat { margin-top: 9mm; }
+.cat h3 { background: #175f5b; color: #fff; font-size: 13pt; margin: 0 0 2mm; padding: 2mm 4mm; border-radius: 1mm; }
+.cat h3 span { color: #d5e6e4; font-size: 8.5pt; font-weight: normal; margin-left: 2mm; }
+.cat .types { font-size: 9pt; color: #444; margin: 0 0 1.5mm; }
+.cat .sec { margin-top: 5mm; }
 td .thumb { float: left; width: 16mm; height: 16mm; margin-right: 2mm; }
 """
 
@@ -401,6 +401,19 @@ def bullet_html(lines):
     return f'<li class="wi">{img}<div>{body}</div></li>' if img else f"<li>{body}</li>"
 
 
+# What each section means, for the readers of the PDF. The rules themselves are in trends.py:
+# accel_signal, FRESH_DAYS, FRESH_SHARE and the 300 sold in report() and other_data().
+SECTION_MEANING = {
+    "🚀": "Penjualan 30 harinya terus naik di 3 data terakhir, dan laju penjualan per harinya "
+          "sekarang minimal 1,5x laju sebelumnya.",
+    "🆕": "Baru pertama kali muncul di hasil pencarian yang kita pantau, minimal 300 terjual dalam 30 hari. "
+          "Belum tentu produk yang baru dirilis.",
+    "🌱": f"Dirilis maksimal {trends.FRESH_DAYS} hari lalu, atau minimal {trends.FRESH_SHARE:.0%} dari seluruh "
+          "penjualannya terjadi di 30 hari terakhir. Minimal 300 terjual dalam 30 hari.",
+    "🏆": "Penjualan 30 hari tertinggi di kategorinya, di luar produk yang sudah tampil di bagian lain.",
+}
+
+
 def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk lengkap"):
     """The Telegram report rendered in the PDF's style; '' when there is no text."""
     blocks = chat_blocks(text or "")
@@ -435,6 +448,9 @@ def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk l
             in_summary = True
         elif kind == "heading":
             out.append(f'<div class="sec">{e(lines[0])}</div>')
+            meaning = SECTION_MEANING.get(lines[0].split()[0])
+            if meaning:
+                out.append(f'<p class="def">{e(meaning)}</p>')
         elif kind == "note":
             out.append(f'<p class="paren">{e(lines[0])}</p>')
         elif kind == "footer" and lines:
@@ -446,21 +462,32 @@ def chat_html(text, sub="Laporan harian yang dikirim ke Telegram, dalam bentuk l
 OTHER_TITLES = {"rising": "🚀 Naik Cepat", "new": "🆕 Baru di Hasil Pencarian", "fresh": "🌱 Baru & Laris", "top": "🏆 Terlaris"}
 
 
-def other_card(x):
-    """One product of an other category."""
-    notes = []
-    if x["ratio"]:
-        notes.append(f"<span class='up'>Naik {x['ratio']:.1f}x</span>".replace(".", ","))
-    if x["age"] is not None:
-        notes.append(f"rilis {x['age']} hari lalu")
-    elif x["share"]:
-        notes.append(f"{x['share']:.0%} penjualannya di 30 hari terakhir")
-    url = trends.short_url(x["url"]) or ""
+def other_card(n, x, section):
+    """One product of an other category: the same card as a bag's (item_html), without the
+    agent's 💡 and 🎯 lines."""
+    sold = f"{angka(x['monthly'])} terjual 30 hari terakhir"
+    pace = re.search(r"~([\d,]+)/day vs ([\d,]+)/day", x.get("accel") or "")
+    if section == "rising" and x["ratio"]:
+        fact = f"{x['ratio']:.1f}x".replace(".", ",")
+        fact += (": ~{}/hari (sebelumnya {}/hari)".format(*(g.replace(",", ".") for g in pace.groups())) if pace
+                 else f", {sold}")
+    elif section == "fresh" and x["age"] is not None:
+        fact = f"rilis {x['age']} hari lalu, {sold}"
+    elif section == "fresh" and x["share"]:
+        fact = f"{x['share']:.0%} penjualannya di 30 hari terakhir ({angka(x['monthly'])} terjual)"
+    else:
+        fact = sold
+    price_max = max([1_500_000, *trends.PRICE_BANDS])
+    band = trends.price_band(x["price"], price_max) if x["price"] <= price_max else None
+    lines = [f"{n}. {potong(x['title'], 50)}",
+             " · ".join(filter(None, [PLATFORM.get(x["platform"], x["platform"]), rp_chat(x["price"]), band])),
+             f"📈 {fact}"]
+    if x["url"]:
+        lines.append(f"🔗 {trends.short_url(x['url'])}")
     pc = trends.pc_url(x["url"], x["title"]) if x["platform"] == "tiktok" else None
-    return (f"<div class='prod'>{thumb(url)}<div class='nm'><a href='{e(url)}'>{e(potong(x['title'], 60))}</a></div>"
-            f"<div class='meta'>{e(PLATFORM.get(x['platform'], x['platform']))} · {rp(x['price'])}</div>"
-            f"<div>{angka(x['monthly'])} terjual/30 hari</div>"
-            + (f"<div>{' · '.join(notes)}</div>" if notes else "") + toko_link(pc).replace("<br>", "", 1) + "</div>")
+    if pc:
+        lines.append(f"💻 Tokopedia (PC): {pc}")
+    return item_html(lines)
 
 
 def other_html(data):
@@ -471,18 +498,17 @@ def other_html(data):
         types = " · ".join(f"{e(name)} {angka(sold)}" for name, _, sold in c["types"][:5])
         parts = []
         for name, title in OTHER_TITLES.items():
-            cards = "".join(other_card(x) for x in c["sections"][name])
-            if cards:
-                parts.append(f"<div class='keep'><h4>{e(title)}</h4><div class='grid'>{cards}</div></div>")
-            elif c["products"]:
-                parts.append(f"<h4>{e(title)} <span class='paren'>(belum ada hari ini)</span></h4>")
+            cards = "".join(other_card(n, x, name) for n, x in enumerate(c["sections"][name], 1))
+            if cards or c["products"]:
+                cards = f"<div class='grid'>{cards}</div>" if cards else "<p class='paren'>(belum ada hari ini)</p>"
+                parts.append(f"<div class='keep'><div class='sec'>{e(title.upper())}</div>{cards}</div>")
         # the category's name stays with its first section
         head = (f"<h3>{e(kapital(c['keyword']))} "
                 + (f"<span>{c['products']} produk · {angka(c['sold'])} terjual/30 hari</span>" if c["products"] else "") + "</h3>"
                 + (f"<p class='types'><b>Jenis terlaris:</b> {types}</p>" if types else ""))
         none = "tidak ada hasil hari ini" if c["searched"] else "belum dicari hari ini"
         first = parts.pop(0) if parts else f"<p class='paren'>({none})</p>"
-        while parts and "<h4>" in first and "class='prod'" not in first:  # only "(belum ada)" lines so far
+        while parts and "class='grid'" not in first:  # only "(belum ada)" sections so far
             first += parts.pop(0)
         out.append(f"<div class='cat'><div class='keep'>{head}{first}</div>{''.join(parts)}</div>")
     if not out:
@@ -490,7 +516,10 @@ def other_html(data):
     low = trends.OTHER["price_min"]
     return ("<div class='cat-head'><h2>Kategori Lain</h2><p class='chart-sub'>Produk di luar tas, Shopee dan TikTok Shop"
             + (f", harga mulai {rp(low)}" if low else "") + ". Aturan tiap bagian sama dengan tas; satu produk hanya "
-            "muncul sekali. Jenis dihitung dari kata di judul produk.</p></div>" + "\n".join(out))
+            "muncul sekali. Jenis dihitung dari kata di judul produk.</p>"
+            "<div class='defs'><b>Arti tiap bagian</b>"
+            + "".join(f"<p><b>{e(title)}:</b> {e(SECTION_MEANING[title.split()[0]])}</p>" for title in OTHER_TITLES.values())
+            + "</div></div>" + "\n".join(out))
 
 
 def other_section(day):
