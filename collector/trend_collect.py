@@ -78,7 +78,8 @@ DEFAULT_WATCHLIST = {
     "keywords": ["tas selempang", "tas ransel", "waist bag", "tas travel",
                  "tote bag", "travel pouch", "tas umroh", "packing cube",
                  "tas lipat", "tas laptop", "sling bag pria", "tas haji"],
-    "platforms": ["shopee", "tiktok"],
+    "platforms": ["shopee", "tiktok"],  # "tokopedia" also works: see README
+    "toko_sort": "23",  # Tokopedia's own sort code; 23 = "Paling Sesuai" (best match)
     "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport"],
     "brand_platforms": ["shopee", "tiktok"],
     # categories next to the bags, in their own report section
@@ -126,11 +127,12 @@ def usage():
         print(f"  {day}: {cnt}")
 
 
+TOKO_TOOL = "TokopediaSearchProduct"
 LAZADA_REGION = {"ID": "lazada.co.id", "MY": "lazada.com.my", "SG": "lazada.sg",
                  "PH": "lazada.com.ph", "TH": "lazada.co.th", "VN": "lazada.vn"}
 
 
-def tool_call(platform, keyword, country, amount):
+def tool_call(platform, keyword, country, amount, toko_sort="23"):
     if platform == "shopee":
         return "ShopeeSearchProduct", {"country": country, "keyword": keyword,
                                        "sort": "sales", "order": "desc", "amount": amount}
@@ -140,6 +142,8 @@ def tool_call(platform, keyword, country, amount):
     if platform == "lazada":
         return "LazadaSearchProduct", {"keyword": keyword, "region": LAZADA_REGION[country],
                                        "sort": "popularity", "amount": amount}
+    if platform == "tokopedia":
+        return TOKO_TOOL, {"q": keyword, "ob": str(toko_sort), "amount": amount}
     raise ValueError(f"unknown platform {platform}")
 
 
@@ -172,13 +176,14 @@ def to_row(item, platform, country, keyword):
         "platform": platform, "country": country, "keyword": keyword,
         "product_id": first(item, "itemId", "productId", "product_id", "itemid", "id"),
         "title": first(item, "name", "title", "productName"),
+        # Tokopedia: "price" is what the buyer pays, "discounted_price" the higher crossed-out one
         "price": first(item, "price", "salePrice", "minPrice"),
-        "total_sold": first(item, "totalSold", "total_sold", "historicalSold", "soldCount", "sold"),
-        "monthly_sold": first(item, "monthlySold", "monthly_sold", "sold30d", "soldLast30Days"),
-        "revenue": first(item, "revenue", "monthlyRevenue"),
+        "total_sold": first(item, "totalSold", "total_sold", "historicalSold", "soldCount", "sold", "count_sold"),
+        "monthly_sold": first(item, "monthlySold", "monthly_sold", "sold30d", "soldLast30Days", "sold_30days"),
+        "revenue": first(item, "revenue_30days", "revenue", "monthlyRevenue"),
         "url": first(item, "url", "link", "productUrl"),
         "created_at": first(item, "createdAt", "listingDate", "created_at", "ctime"),
-        "image": first(item, "image", "imageUrl", "thumbnail", "cover"),  # shown in the PDF
+        "image": first(item, "image", "imageUrl", "thumbnail", "cover", "image_url"),  # shown in the PDF
     }
 
 
@@ -258,7 +263,8 @@ async def collect(cfg, show_keys=False):
                     continue
                 if st["calls"]:
                     await asyncio.sleep(cfg["seconds_between_calls"])  # stay under 10 calls/min
-                name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"])
+                name, args = tool_call(platform, keyword, cfg["country"], cfg["results_per_search"],
+                                       cfg["toko_sort"])
                 st["calls"] += 1
                 try:
                     # a call that never answers would hang the whole run (seen 9 Dec):
@@ -350,7 +356,6 @@ async def collect(cfg, show_keys=False):
     return st
 
 
-TOKO_TOOL = "TokopediaSearchProduct"
 TOKO_MAX_SECONDS = 300  # all Tokopedia searches of one run together
 
 
@@ -427,6 +432,10 @@ async def find_toko_links(cfg, weekly):
 
 async def collect_all(cfg, show_keys, weekly):
     st = await collect(cfg, show_keys)
+    if "tokopedia" in cfg["platforms"]:
+        n = trends.merge_tokopedia()
+        st["log"].append(f"Tokopedia: {n} products are also on TikTok Shop today; shown once, as TikTok "
+                         "(with the Tokopedia page as PC link)")
     if st["rows"] and not st["stop"]:
         try:
             line = await find_toko_links(cfg, weekly)

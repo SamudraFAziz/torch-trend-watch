@@ -189,6 +189,12 @@ TOKOPEDIA = re.compile(r"https?://(www\.)?tokopedia\.com/search\?")  # PC search
 TOKO_ANY = re.compile(r"https?://([\w-]+\.)?tokopedia\.com/")  # any Tokopedia link: always the PC link
 
 
+def platform_names(join=" · "):
+    """The marketplaces in the watchlist, as shown in the headers."""
+    cfg = json.loads((trends.DATA_DIR / "watchlist.json").read_text(encoding="utf-8"))
+    return join.join(PLATFORM.get(p, p) for p in cfg.get("platforms") or ["shopee", "tiktok"])
+
+
 def toko_link(url):
     """The small "Tokopedia (PC)" link under a TikTok product in the tables."""
     if not url:
@@ -312,7 +318,10 @@ def thumb(url):
 
 def only_url(lines):
     """The product link of an item/bullet; None when it has none or several (a list of products)."""
-    urls = [u for s in lines for u in URL.findall(s) if not TOKO_ANY.match(u)]  # not the PC link
+    found = [u for s in lines for u in URL.findall(s)]
+    urls = [u for u in found if not TOKO_ANY.match(u)]  # not the PC link of a TikTok product
+    if not urls:  # a product from Tokopedia itself
+        urls = [u for u in found if not TOKOPEDIA.match(u)]
     return urls[0] if len(urls) == 1 else None
 
 
@@ -599,7 +608,7 @@ def build_html(w, nar):
 <style>{CSS}</style></head><body>
 <div class="header"><div class="logo">t<span>o</span>rch</div>
 <h1>Laporan Tren Marketplace - Mingguan</h1>
-<div class="sub">Shopee · TikTok Shop (Indonesia) · {e(periode)} · Data per {tanggal(w['today'])} ·
+<div class="sub">{e(platform_names())} (Indonesia) · {e(periode)} · Data per {tanggal(w['today'])} ·
 dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
 <div class="page">
 {chat}
@@ -716,6 +725,9 @@ def fix_links(text):
         by_id[str(pid)] = u
         if platform == "tiktok" and trends.tokopedia_url(title):
             known.add(trends.tokopedia_url(title))  # the PC search link (corrected by distance only)
+        if platform == "tokopedia":
+            for d in [str(pid)] + re.findall(r"\d{17,}", u):
+                toko.setdefault(d, u)
         if platform == "tiktok":
             pc = trends.pc_url(url, title)
             if pc:
@@ -794,6 +806,11 @@ def fix_numbers(text, day=None):
                 "ORDER BY day DESC LIMIT 1", (pid, last_day)).fetchone()
             if row and trends.short_url(row[2]) == u:
                 return row
+        if TOKO_ANY.match(u):  # the id in a Tokopedia link need not be the product id
+            return trends.con.execute(
+                "SELECT price, monthly_sold, url FROM snap WHERE platform='tokopedia' AND day<=? "
+                "AND (url=? OR substr(url, 1, ?)=?) ORDER BY day DESC LIMIT 1",
+                (last_day, u, len(u) + 1, u + "?")).fetchone()
         return None
 
     def item_lines(i):
@@ -904,7 +921,7 @@ def build_daily(report_file, day):
 <style>{CSS}</style></head><body>
 <div class="header"><div class="logo">t<span>o</span>rch</div>
 <h1>Laporan Tren Marketplace - Harian</h1>
-<div class="sub">Shopee · TikTok Shop (Indonesia) · Data per {tanggal(day)} ·
+<div class="sub">{e(platform_names())} (Indonesia) · Data per {tanggal(day)} ·
 dibuat {now.day} {BULAN[now.month - 1]} {now.year} pukul {now:%H.%M} WIB · Torch Trend Watch</div></div>
 <div class="page">
 {chat}

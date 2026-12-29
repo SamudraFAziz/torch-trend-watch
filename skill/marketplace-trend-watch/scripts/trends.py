@@ -40,6 +40,10 @@ con.execute("""CREATE TABLE IF NOT EXISTS seen(
 con.execute("CREATE TABLE IF NOT EXISTS toko(product_id TEXT PRIMARY KEY, url TEXT, day TEXT)")
 
 
+# products listed on both TikTok Shop and Tokopedia (see merge_tokopedia)
+con.execute("CREATE TABLE IF NOT EXISTS twin(tokopedia_id TEXT PRIMARY KEY, tiktok_id TEXT)")
+
+
 def num(v):
     """Parse 15,125 / '34.287' / 1,2rb / 'Rp 69.000' style values; None if empty, raise if junk."""
     if v is None or v == "":
@@ -183,6 +187,46 @@ def toko_match(product_id, title, items):
     return second
 
 
+def merge_tokopedia(day=None):
+    """Show a product that is on both TikTok Shop and Tokopedia once, as the TikTok one.
+
+    Their sales are never added up: nobody says whether TikTok's figure includes Tokopedia's
+    (28 Dec 2026: 4,941 against 585 for the same bag). Today's Tokopedia row of a product
+    that TikTok's searches also found today is removed; its page becomes the PC link, which
+    saves a lookup. The pair is remembered, so that a product known from one of the two
+    isn't "new" on the other. Returns the number of products merged."""
+    day = day or dt.date.today().isoformat()
+    tiktok = {}  # last 16 bits of the id (equal for the same product) -> [(id, title, on today)]
+    for pid, title, last in con.execute(
+            "SELECT product_id, title, MAX(day) FROM snap WHERE platform='tiktok' "
+            "AND day BETWEEN date(?, '-30 day') AND ? GROUP BY product_id", (day, day)):
+        if pid.isdigit():
+            tiktok.setdefault(int(pid) % 65536, []).append((pid, title, last == day))
+    merged = 0
+    for toko_id, name, url in con.execute(
+            "SELECT product_id, title, url FROM snap WHERE platform='tokopedia' AND day=?", (day,)).fetchall():
+        rests = {int(d) % 65536 for d in re.findall(r"(?<!\d)1[67]\d{17}(?!\d)", (url or "").split("?")[0])}
+        pairs = [x for rest in rests for x in tiktok.get(rest, []) if toko_match(x[0], x[1], [(name, url)])]
+        if not pairs:
+            continue
+        pid, _, on_today = max(pairs, key=lambda x: x[2])
+        con.execute("INSERT OR REPLACE INTO twin VALUES(?,?)", (toko_id, pid))
+        toko_save(pid, url.split("?")[0])
+        if on_today:
+            for table in ("snap", "seen"):
+                con.execute(f"DELETE FROM {table} WHERE day=? AND platform='tokopedia' AND product_id=?", (day, toko_id))
+            merged += 1
+    con.commit()
+    return merged
+
+
+def known_twins(day):
+    """(platform, id) of products whose other listing (TikTok <-> Tokopedia) was seen before that day."""
+    q = "SELECT '{0}', {0}_id FROM twin WHERE EXISTS (SELECT 1 FROM snap WHERE platform='{1}' AND product_id={1}_id AND day<?)"
+    return {tuple(r) for a, b in (("tokopedia", "tiktok"), ("tiktok", "tokopedia"))
+            for r in con.execute(q.format(a, b), (day,))}
+
+
 def toko_wanted(text, limit):
     """The TikTok products in a report text that still need a Tokopedia search: [(id, title)].
 
@@ -292,7 +336,7 @@ def other_data(today=None, per_section=3):
         return []
     found = {k: [] for k in OTHER["keywords"]}
     hits = keyword_hits(today)
-    known = set(con.execute("SELECT DISTINCT platform, product_id FROM snap WHERE day<?", (today,)))
+    known = set(con.execute("SELECT DISTINCT platform, product_id FROM snap WHERE day<?", (today,))) | known_twins(today)
     searched_before = set(con.execute("SELECT DISTINCT platform, keyword FROM seen WHERE day<?", (today,)))
     for p, i, title, price, total, monthly, url, created in con.execute(
             "SELECT platform, product_id, title, price, total_sold, monthly_sold, url, created_at "
@@ -437,6 +481,7 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
     # found only by brand or other-category searches: those have their own sections
     elsewhere = {k for k, kws in hits.items() if kws and set(kws) <= brands | set(OTHER["keywords"])}
 
+    twins = known_twins(today)
     accel, fresh, new = [], [], []
     for key, c in cur.items():
         if key in elsewhere:
@@ -450,7 +495,7 @@ def report(top=10, price_min=None, price_max=None, brand_keywords=()):
             hit = accel_signal(hist.get(key, []), today)
             if hit:
                 accel.append((hit[0], f"{hit[1]}  {label}", inr))
-        elif (key[0], c["kw"]) in searched_before and (c["monthly"] or 0) >= 300:
+        elif key not in twins and (key[0], c["kw"]) in searched_before and (c["monthly"] or 0) >= 300:
             new.append((c["monthly"], f"monthly {c['monthly']:,}  {label}", inr))
 
         monthly = c["monthly"] or 0

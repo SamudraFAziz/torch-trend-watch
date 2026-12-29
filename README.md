@@ -125,7 +125,8 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 |---|---|---|
 | `country` | `ID` | marketplace country |
 | `keywords` | 12 product keywords | search terms (each costs 1 unit per platform) |
-| `platforms` | shopee, tiktok | "lazada" also works; stopped 28 Dec 2026: 12 units a day, and only 1-3 of its products a day passed the price and sales limits. To bring it back, add it here and raise `max_calls` by 12 |
+| `platforms` | shopee, tiktok | "lazada" also works; stopped 28 Dec 2026: 12 units a day, and only 1-3 of its products a day passed the price and sales limits. To bring it back, add it here and raise `max_calls` by 12. "tokopedia": see below |
+| `toko_sort` | 23 | Tokopedia's sort code for those searches (23 = best match); the code for best sellers still has to be tested |
 | `brand_keywords` | tas torch, tas eiger, tas arei, tas bodypack, tas exsport | brand searches for the 🏷️ Pantauan merek section |
 | `brand_platforms` | shopee, tiktok | platforms for the brand searches |
 | `results_per_search` | 20 | products per search |
@@ -141,6 +142,13 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `price_bands` | [100000, 200000] | band limits inside the range; products are labelled <100rb, 100-200rb, 200rb-1,5jt |
 
 Changing the price range costs nothing: all products are still collected.
+
+### Tokopedia as a platform (ready, not switched on)
+
+Add `"tokopedia"` to `platforms` and set `max_calls` to 66 (12 more searches: 62-74 units on a
+normal day, at most 89). Only the bag keywords are searched there. A product that TikTok
+Shop's searches found the same day is shown once, with TikTok's numbers (`merge_tokopedia` in
+`trends.py`); sales of the two are never added up, because TikTok's figure may include Tokopedia's.
 
 ## Datapinter limits
 

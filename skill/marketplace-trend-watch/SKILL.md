@@ -45,7 +45,8 @@ right value in your Telegram reply.
 TikTok products have a second link in the script output, "Tokopedia (PC): <url>"
 (TikTok's own link only opens on a phone). Put it on its own line right under the
 item's 🔗 line: "💻 Tokopedia (PC): <url>", copied exactly. Shopee items
-have no such line. It is the product's Tokopedia page, or a Tokopedia search when that
+have no such line, and neither do items marked [tokopedia]: write "Tokopedia" as their
+platform and put their only link on the 🔗 line. The 💻 link is the product's Tokopedia page, or a Tokopedia search when that
 page was not found. These links are long: copy every character, never shorten them.
 
 Use exactly this layout (one fact per line, blank line between items):
