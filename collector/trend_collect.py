@@ -205,7 +205,7 @@ def http_module():
     mixing them fails with "Invalid auth argument" or "sync request with an AsyncClient".
     """
     try:
-        import httpx2
+        import httpx2  # pyright: ignore[reportMissingImports]  (only installed on the VM)
         return httpx2
     except ImportError:
         import httpx
