@@ -14,14 +14,14 @@ Kalau salah satu file itu diubah, perbarui juga dokumen ini.
   ikut mulai 31 Des 2026. Produk yang juga ditemukan di TikTok hari itu hanya tampil sekali,
   dengan angka TikTok; penjualan keduanya tidak dijumlahkan. Lazada dihentikan
   28 Des 2026 karena hanya 1–3 produknya per hari yang lolos aturan laporan.
-- **5 kata kunci merek**: tas torch, tas eiger, tas arei, tas bodypack, tas exsport.
-  Masing-masing dicari di **Shopee dan TikTok** (10 pencarian).
-- **8 kata kunci kategori lain**: kaos polos, dompet, sarung tangan, sandal pria, sarung pria,
-  perlengkapan umroh, jam tangan, gantungan kunci. Masing-masing dicari di **Shopee dan
-  TikTok** (16 pencarian), paling akhir, jadi pantauan tas tidak terganggu.
-- Total **62 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
+- **6 kata kunci merek**: tas torch, tas eiger, tas arei, tas bodypack, tas exsport, tas bagsmart.
+  Masing-masing dicari di **Shopee dan TikTok** (12 pencarian).
+- **9 kata kunci kategori lain**: kaos polos, dompet, sarung tangan riding, sarung tangan sport,
+  sandal pria, sarung pria, perlengkapan umroh, jam tangan, gantungan kunci multifungsi. Masing-masing dicari di **Shopee dan
+  TikTok** (18 pencarian), paling akhir, jadi pantauan tas tidak terganggu.
+- Total **66 pencarian per hari**. Setiap pencarian mengambil 20 produk teratas (urutan
   terlaris; di Tokopedia urutan "Paling Sesuai") dan memakai sekitar 1 unit Datapinter. Kuotanya 100 unit per hari, dan bot
-  dibatasi maksimal 66 pencarian, ditambah maksimal 12 untuk link Tokopedia
+  dibatasi maksimal 70 pencarian, ditambah maksimal 12 untuk link Tokopedia
   dan maksimal 15 untuk mengulang pencarian yang gagal atau kosong (sekali, di akhir).
 - Semua produk yang ditemukan disimpan sebagai **snapshot** hari itu. Angka utama yang
   dipakai adalah **"terjual 30 hari"**, yaitu perkiraan dari marketplace.
@@ -94,7 +94,7 @@ Gunanya sebagai **petunjuk jenis produk yang sedang naik**, bukan patokan harga.
 
 ## 🏷️ Pantauan Merek
 
-Untuk tiap merek (Torch, Eiger, Arei, Bodypack, Exsport), **semua harga** dihitung,
+Untuk tiap merek (Torch, Eiger, Arei, Bodypack, Exsport, Bagsmart), **semua harga** dihitung,
 tanpa filter rentang:
 
 1. Hanya produk yang **judulnya menyebut nama merek**. Marketplace sering menampilkan
@@ -126,8 +126,9 @@ atau sandal yang jauh lebih besar tidak menggeser produk tas.
    adalah produk teratas dari bagian pertama yang ada isinya, dengan tanda bagiannya di depan
    (🚀 → 🆕 → 🌱 → 🏆). Produk yang jelas salah kategori dilewati.
    "(belum dicari hari ini)" berarti pencariannya gagal atau belum jalan, bukan produknya tidak laku.
-4. **Jenis sarung tangan terlaris** (motor, gym, rumah tangga, dan lain-lain) dihitung dari
-   kata yang pertama disebut di judul produk, jadi ini perkiraan.
+4. **Sarung tangan hanya riding dan sport** (permintaan tim 30 Des 2026). Sarung tangan kerja, dapur,
+   dan medis dibuang, kecuali judulnya juga menyebut riding atau olahraga. **Jenis terlaris** (gym,
+   sepeda, lari, dan lain-lain) dihitung dari kata yang pertama disebut di judul, jadi ini perkiraan.
 5. Produk yang juga ditemukan lewat kata kunci tas tetap ikut bagian tas.
 
 ## Aturan umum

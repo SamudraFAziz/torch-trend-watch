@@ -80,25 +80,37 @@ DEFAULT_WATCHLIST = {
                  "tas lipat", "tas laptop", "sling bag pria", "tas haji"],
     "platforms": ["shopee", "tiktok", "tokopedia"],  # for the bag keywords
     "toko_sort": "23",  # Tokopedia's own sort code; 23 = "Paling Sesuai" (best match)
-    "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport"],
+    "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport",
+                       "tas bagsmart"],
     "brand_platforms": ["shopee", "tiktok"],
     # categories next to the bags, in their own report section
-    "other_keywords": ["kaos polos", "dompet", "sarung tangan", "sandal pria", "sarung pria",
-                       "perlengkapan umroh", "jam tangan", "gantungan kunci"],
+    "other_keywords": ["kaos polos", "dompet", "sarung tangan riding", "sarung tangan sport",
+                       "sandal pria", "sarung pria", "perlengkapan umroh", "jam tangan",
+                       "gantungan kunci multifungsi"],
     "other_platforms": ["shopee", "tiktok"],
     "other_price_min": 5000,  # Rp; cheaper listings are mostly packaging and variant prices
     # words in the titles that tell which type of a category sells best
-    "other_types": {"sarung tangan": {
-        "motor": ["motor", "touring", "biker", "riding"], "sepeda": ["sepeda", "gowes", "cycling"],
-        "gym/fitness": ["gym", "fitness", "angkat beban"], "outdoor": ["outdoor", "gunung", "hiking", "tactical", "taktikal"],
-        "kerja/safety": ["kerja", "safety", "las", "proyek", "kebun", "berkebun"],
-        "rumah tangga": ["cuci", "dapur", "oven", "karet", "piring", "masak"],
-        "medis/sekali pakai": ["medis", "latex", "lateks", "nitrile", "nitril", "vinyl", "plastik", "disposable"],
-        "hangat/rajut": ["rajut", "wol", "musim dingin", "winter", "salju"],
-        "olahraga lain": ["kiper", "golf", "tinju", "boxing", "badminton"],
-        "bayi/anak": ["bayi", "baby", "anak"]}},
+    "other_types": {
+        "sarung tangan riding": {
+            "motor": ["motor", "touring", "biker", "riding", "racing", "motocross", "trail"],
+            "sepeda": ["sepeda", "gowes", "cycling", "mtb"]},
+        "sarung tangan sport": {
+            "gym/fitness": ["gym", "fitness", "angkat beban", "calisthenics"],
+            "sepeda": ["sepeda", "gowes", "cycling", "mtb"],
+            "motor": ["motor", "touring", "biker", "riding", "racing"],
+            "outdoor": ["outdoor", "gunung", "hiking", "tactical", "taktikal"],
+            "lari": ["lari", "running", "jogging"],
+            "sepak bola/kiper": ["kiper", "futsal", "bola"],
+            "tinju": ["tinju", "boxing", "muay thai", "mma"],
+            "golf": ["golf"],
+            "badminton": ["badminton", "bulutangkis"]}},
+    # titles with these words are left out, unless they also name one of the types above
+    "other_skip": dict.fromkeys(("sarung tangan riding", "sarung tangan sport"), [
+        "kerja", "safety", "las", "proyek", "kebun", "berkebun", "cuci", "dapur", "oven",
+        "karet", "piring", "masak", "medis", "latex", "lateks", "nitrile", "nitril", "vinyl",
+        "plastik", "tpe", "disposable", "sekali pakai", "rajut", "wol", "bayi", "baby"]),
     "results_per_search": 20,
-    "max_calls": 66,
+    "max_calls": 70,
     "max_retries": 15,  # second tries per run, one unit each
     "seconds_between_calls": 7,
     "max_toko_lookups": 12,  # Tokopedia searches a day for the PC links of TikTok products (0: off)

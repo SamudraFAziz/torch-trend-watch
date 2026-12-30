@@ -88,7 +88,7 @@ Use exactly this layout (one fact per line, blank line between items):
 🏷️ PANTAUAN MEREK
 • Torch: <top product short name> · Rp… · <n> terjual/30 hari
 • Eiger: <top product> · Rp… · <n> terjual/30 hari 📈 2,1x
-• Arei / Bodypack / Exsport: same, one line each
+• Arei / Bodypack / Exsport / Bagsmart: same, one line each
 (from "Brand watch": the best seller per brand; add 📈 <ratio> only if the
 script says RISING; write "(tidak ada hasil)" if a brand had no results)
 
@@ -97,9 +97,9 @@ script says RISING; write "(tidak ada hasil)" if a brand had no results)
 • 🚀 Dompet: <short name> · Shopee · Rp45.000 · 4.120 terjual/30 hari 📈 2,1x
   🔗 <url>
   (TikTok: also "💻 Tokopedia (PC): <url>" on the next line)
-• Jenis sarung tangan terlaris: motor 12.300, rumah tangga 8.100, gym/fitness 2.400
+• Jenis sarung tangan sport terlaris: gym/fitness 12.300, sepeda 8.100, lari 2.400
 (from "Other categories": one product for every category, in the script's order, then
-the "Jenis" line; copy the "(🚀 naik cepat …)" line as it is; leave the whole section out when the script has no "## Other categories")
+a "Jenis" line for each category that has "Best-selling types"; copy the "(🚀 naik cepat …)" line as it is; leave the whole section out when the script has no "## Other categories")
 
 📅 RINGKASAN MINGGUAN (<start date> – <end date>)
 (only when the script prints "## WEEKLY SUMMARY", i.e. on Mondays)
@@ -148,8 +148,10 @@ Rules:
   best seller sells far less than a competitor's in the same kind of product,
   mention it in the Ringkasan. Brand products are a separate view: they may
   repeat a product from an earlier section; that is fine there.
-- KATEGORI LAIN covers products that are not bags (kaos polos, dompet, sarung tangan,
-  sandal pria, sarung pria, perlengkapan umroh, jam tangan, gantungan kunci). Write
+- KATEGORI LAIN covers products that are not bags (kaos polos, dompet, sarung tangan
+  riding, sarung tangan sport, sandal pria, sarung pria, perlengkapan umroh, jam tangan,
+  gantungan kunci multifungsi). For the gloves the team only wants riding and sport: skip work,
+  kitchen and medical gloves. Write
   exactly one product per category, all categories, every day: the first product listed
   under it. If that one clearly isn't in its category (search results are not exact), take
   the next one. Start the line with the icon the script puts before that product. Add
@@ -235,7 +237,7 @@ Rules:
   no two 🎯 lines may say the same thing. Before you write the file, reread every 💡
   and 🎯 line: one finished Indonesian phrase, no question mark, no half words or
   leftovers of an earlier version (30 Dec: "Kembangkan tot justru? Totepack dengan ..."). If the seller is Torch itself or a known
-  competitor (Eiger, Bodypack, Exsport, Arei, Consina...), say so.
+  competitor (Eiger, Bodypack, Exsport, Arei, Bagsmart, Consina...), say so.
 - Footer: number of products in the snapshot (the script's "Snapshot <day>: N
   products" line, not the number of items you listed), "Datapinter units used
   today" from the script, and what is missing: only the searches in the

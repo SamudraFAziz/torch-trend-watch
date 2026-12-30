@@ -296,13 +296,14 @@ PRICE_BANDS = [100_000, 200_000]
 
 # Categories next to the bags ("dompet", "sandal pria"): their own report section, so their
 # much higher sales don't push the bags out. set_other() fills this from watchlist.json.
-OTHER = {"keywords": [], "price_min": None, "types": {}}
+OTHER = {"keywords": [], "price_min": None, "types": {}, "skip": {}}
 
 
 def set_other(cfg):
     OTHER["keywords"] = list(cfg.get("other_keywords") or [])
     OTHER["price_min"] = cfg.get("other_price_min")
     OTHER["types"] = cfg.get("other_types") or {}
+    OTHER["skip"] = cfg.get("other_skip") or {}
 
 
 def keyword_hits(day):
@@ -318,6 +319,16 @@ def product_type(title, types):
     found = [(m.start(), name) for name, words in types.items()
              for m in [re.search(r"\b(" + "|".join(map(re.escape, words)) + r")\b", title or "", re.I)] if m]
     return min(found)[1] if found else None
+
+
+def off_topic(keyword, title):
+    """True for a product the team does not want under this keyword: its title has one of the
+    keyword's "other_skip" words and names none of its types, nor the keyword's last word
+    ("sarung tangan riding": a kitchen glove is out, "sarung tangan motor kulit kerja" stays)."""
+    def has(words):
+        return bool(words) and re.search(r"\b(" + "|".join(map(re.escape, words)) + r")\b", title or "", re.I)
+    wanted = [w for words in OTHER["types"].get(keyword, {}).values() for w in words] + [keyword.split()[-1]]
+    return bool(has(OTHER["skip"].get(keyword)) and not has(wanted))
 
 
 # The sections of each other category, in the bags' order: a product is only in the first that fits.
@@ -341,7 +352,7 @@ def other_data(today=None, per_section=3):
     for p, i, title, price, total, monthly, url, created in con.execute(
             "SELECT platform, product_id, title, price, total_sold, monthly_sold, url, created_at "
             "FROM snap WHERE day=?", (today,)):
-        ranks = {k: r for k, r in hits.get((p, i), {}).items() if k in found}
+        ranks = {k: r for k, r in hits.get((p, i), {}).items() if k in found and not off_topic(k, title)}
         # cheaper listings are mostly packaging, fillers and variant prices
         if not ranks or price is None or price < (OTHER["price_min"] or 0):
             continue
@@ -390,6 +401,8 @@ def other_data(today=None, per_section=3):
             if kind:
                 n, sold = types.get(kind, (0, 0))
                 types[kind] = (n + 1, sold + x["monthly"])
+        if len(types) < 2:  # one type is no comparison
+            types = {}
         out.append({"keyword": k, "products": len(items), "sold": sum(x["monthly"] for x in items),
                     "sections": sections, "searched": bool(items) or k in searched,
                     "types": sorted(((name, n, sold) for name, (n, sold) in types.items()), key=lambda t: -t[2])})
@@ -622,6 +635,8 @@ def weekly_data(price_min=None, price_max=None, brand_keywords=(), top=10):
         out = {}
         for kw, p, i, title, monthly, price, url in con.execute(q, (day,)):
             if kw in brand_keywords and kw.split()[-1].lower() not in (title or "").lower():
+                continue
+            if off_topic(kw, title):
                 continue
             out.setdefault(kw, {})[(p, i)] = (monthly or 0, price, title, url)
         for kw in set(out) & set(brand_keywords):
