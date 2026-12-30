@@ -78,7 +78,7 @@ DEFAULT_WATCHLIST = {
     "keywords": ["tas selempang", "tas ransel", "waist bag", "tas travel",
                  "tote bag", "travel pouch", "tas umroh", "packing cube",
                  "tas lipat", "tas laptop", "sling bag pria", "tas haji"],
-    "platforms": ["shopee", "tiktok"],  # "tokopedia" also works: see README
+    "platforms": ["shopee", "tiktok", "tokopedia"],  # for the bag keywords
     "toko_sort": "23",  # Tokopedia's own sort code; 23 = "Paling Sesuai" (best match)
     "brand_keywords": ["tas torch", "tas eiger", "tas arei", "tas bodypack", "tas exsport"],
     "brand_platforms": ["shopee", "tiktok"],
@@ -98,7 +98,7 @@ DEFAULT_WATCHLIST = {
         "olahraga lain": ["kiper", "golf", "tinju", "boxing", "badminton"],
         "bayi/anak": ["bayi", "baby", "anak"]}},
     "results_per_search": 20,
-    "max_calls": 54,
+    "max_calls": 66,
     "max_retries": 15,  # second tries per run, one unit each
     "seconds_between_calls": 7,
     "max_toko_lookups": 12,  # Tokopedia searches a day for the PC links of TikTok products (0: off)

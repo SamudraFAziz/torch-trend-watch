@@ -16,10 +16,11 @@
   ],
   "platforms": [
     "shopee",
-    "tiktok"
+    "tiktok",
+    "tokopedia"
   ],
   "results_per_search": 20,
-  "max_calls": 54,
+  "max_calls": 66,
   "max_retries": 15,
   "seconds_between_calls": 7,
   "price_min": 50000,

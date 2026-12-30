@@ -1,6 +1,6 @@
 # Torch Trend Watch
 
-Daily marketplace trend report (Shopee, TikTok Shop - Indonesia) for Torch,
+Daily marketplace trend report (Shopee, TikTok Shop, Tokopedia - Indonesia) for Torch,
 run by Hermes Agent with data from the Datapinter MCP and delivered to Telegram
 (bot "Torch Trend Watch", report in Indonesian).
 
@@ -126,8 +126,8 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 |---|---|---|
 | `country` | `ID` | marketplace country |
 | `keywords` | 12 product keywords | search terms (each costs 1 unit per platform) |
-| `platforms` | shopee, tiktok | "lazada" also works; stopped 28 Dec 2026: 12 units a day, and only 1-3 of its products a day passed the price and sales limits. To bring it back, add it here and raise `max_calls` by 12. "tokopedia": see below |
-| `toko_sort` | 23 | Tokopedia's sort code for those searches (23 = best match); the code for best sellers still has to be tested |
+| `platforms` | shopee, tiktok, tokopedia | "lazada" also works; stopped 28 Dec 2026: 12 units a day, and only 1-3 of its products a day passed the price and sales limits. To bring it back, add it here and raise `max_calls` by 12. "tokopedia": see below |
+| `toko_sort` | 23 | Tokopedia's sort code for those searches (23 = best match); 8 was tested on 30 Dec 2026 and is no best-seller order: 15 of 20 products the same as 23, sales unsorted; test others with `probe.py --toko-sort <code> "<keyword>"` |
 | `brand_keywords` | tas torch, tas eiger, tas arei, tas bodypack, tas exsport | brand searches for the 🏷️ Pantauan merek section |
 | `brand_platforms` | shopee, tiktok | platforms for the brand searches |
 | `results_per_search` | 20 | products per search |
@@ -136,7 +136,7 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 | `other_price_min` | 5000 | lowest price (Rp) in that section |
 | `other_types` | sarung tangan | per category: type name -> words in the title |
 | `max_retries` | 15 | second tries per run for searches that failed or gave 0 products, one unit each |
-| `max_calls` | 54 | hard cap on Datapinter calls per run (now 12x2 + 5x2 + 8x2 = 50). Raise it when adding keywords, else the last searches are skipped |
+| `max_calls` | 66 | hard cap on Datapinter calls per run (now 12x3 + 5x2 + 8x2 = 62). Raise it when adding keywords, else the last searches are skipped |
 | `max_toko_lookups` | 12 | Tokopedia searches a day for the PC links of TikTok products (1 unit each; 0 = off) |
 | `seconds_between_calls` | 7 | stays under Datapinter's 10 calls/minute |
 | `price_min` / `price_max` | 50000 / 1500000 | price range (Rp) for the main report sections |
@@ -144,17 +144,17 @@ Sales numbers are Datapinter's reported figures (about 80% accurate): signals, n
 
 Changing the price range costs nothing: all products are still collected.
 
-### Tokopedia as a platform (ready, not switched on)
+### Tokopedia as a platform (on since 31 Dec 2026)
 
-Add `"tokopedia"` to `platforms` and set `max_calls` to 66 (12 more searches: 62-74 units on a
-normal day, at most 89). Only the bag keywords are searched there. A product that TikTok
+12 more searches a day: 62-74 units on a normal day, at most 89. To switch it off, remove
+`"tokopedia"` from `platforms` and set `max_calls` to 54. Only the bag keywords are searched there. A product that TikTok
 Shop's searches found the same day is shown once, with TikTok's numbers (`merge_tokopedia` in
 `trends.py`); sales of the two are never added up, because TikTok's figure may include Tokopedia's.
 
 ## Datapinter limits
 
 - 100 units per day per account (shared by every machine using the account),
-  reset at midnight WIB. One full run uses 62, plus at most 12 for the Tokopedia links.
+  reset at midnight WIB. One full run uses 62, plus at most 12 for the Tokopedia links and 15 second tries.
 - The login expires every 30 days. If runs fail with an auth error:
   `hermes mcp login datapinter`.
 - Datapinter has no usage tool; the collector logs its own calls (`--usage`).
@@ -167,7 +167,7 @@ Shop's searches found the same day is shown once, with TikTok's numbers (`merge_
 ## Commands (PowerShell, from this folder)
 
 ```
-& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (50-77 units)
+& "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py               # collect + report (62-89 units)
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --report-only # report from stored data, no units
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --force       # collect again on a day that already collected
 & "$env:LOCALAPPDATA\hermes\hermes-agent\venv\Scripts\python.exe" collector\trend_collect.py --usage       # Datapinter calls today

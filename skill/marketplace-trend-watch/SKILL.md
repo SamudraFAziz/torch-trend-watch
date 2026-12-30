@@ -1,6 +1,6 @@
 ---
 name: marketplace-trend-watch
-description: Daily trend report for Shopee and TikTok Shop (Indonesia/SEA). Data is collected by the trend_collect.py script via the Datapinter MCP; this skill turns its output into a short trend report.
+description: Daily trend report for Shopee, TikTok Shop and Tokopedia (Indonesia/SEA). Data is collected by the trend_collect.py script via the Datapinter MCP; this skill turns its output into a short trend report.
 version: 2.0.0
 platforms: [windows, linux, macos]
 metadata:
