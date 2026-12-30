@@ -232,7 +232,9 @@ Rules:
   slot, anti-air, lipat, umroh kit), a buyer group (pelajar, jamaah, pekerja), a
   bundle or packaging idea, or "pantau saja" when it doesn't fit Torch. Do not use
   "lebih kokoh/kuat/awet" or "uji versi ..." on more than one item per report, and
-  no two 🎯 lines may say the same thing. If the seller is Torch itself or a known
+  no two 🎯 lines may say the same thing. Before you write the file, reread every 💡
+  and 🎯 line: one finished Indonesian phrase, no question mark, no half words or
+  leftovers of an earlier version (30 Dec: "Kembangkan tot justru? Totepack dengan ..."). If the seller is Torch itself or a known
   competitor (Eiger, Bodypack, Exsport, Arei, Consina...), say so.
 - Footer: number of products in the snapshot (the script's "Snapshot <day>: N
   products" line, not the number of items you listed), "Datapinter units used

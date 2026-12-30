@@ -8,6 +8,9 @@ Step 2, costs 1 unit per tool (2 units for both):
 
 Step 2 saves the full answers to data/probe/<tool>.json and prints the field names
 plus the first few products (20 per search), so we can see what data each marketplace gives.
+Tokopedia's sort codes, 2 units (one search with "best match", one with the code to test):
+  probe.py --toko-sort 8 "tas ransel"
+
 Calls are counted in the same calls table as the daily collection (--usage shows them).
 Nothing is added to the trend report.
 """
@@ -104,23 +107,68 @@ async def run(keyword, names, schema_only):
                     print(f"  {k}: {short(v)}")
 
 
+async def toko_sort(keyword, code):
+    """Does Tokopedia's sort `code` put best sellers first? Compared with 23, "Paling Sesuai"."""
+    found = {}
+    async with tc.datapinter_session() as s:
+        for i, ob in enumerate(("23", code)):
+            if i:
+                await asyncio.sleep(7)  # stay under 10 calls/min
+            name, args = tc.tool_call("tokopedia", keyword, "ID", AMOUNT, ob)
+            ok = False
+            try:
+                res = await s.call_tool(name, args)
+                ok = not getattr(res, "isError", getattr(res, "is_error", False))
+            finally:
+                tc.log_call(name, f"probe:{keyword}:{ob}", ok)
+            text = " ".join(getattr(c, "text", "") for c in res.content)
+            if not ok:
+                print(f"ob={ob}: ERROR {text[:300]}")
+                continue
+            data = getattr(res, "structuredContent", getattr(res, "structured_content", None)) or json.loads(text)
+            rows = [tc.to_row(x, "tokopedia", "ID", keyword) for x in tc.find_items(data)]
+            PROBE_DIR.mkdir(parents=True, exist_ok=True)
+            (PROBE_DIR / f"toko_sort_{ob}.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            found[ob] = rows
+            print(f"\n=== ob={ob}: {len(rows)} products")
+            for field in ("monthly_sold", "total_sold"):
+                sold = [int(tc.trends.num(r[field]) or 0) for r in rows]
+                down = sum(a >= b for a, b in zip(sold, sold[1:]))
+                print(f"{field}: sum {sum(sold):,}; not rising in {down} of {max(len(sold) - 1, 0)} steps; {sold}")
+            for r in rows[:5]:
+                print(f"- {short(r['title'], 60)} | {r['price']} | 30 days {r['monthly_sold']} | total {r['total_sold']}")
+    if len(found) == 2:
+        a, b = ({r["product_id"] for r in rows} for rows in found.values())
+        print(f"\nSame products in both: {len(a & b)} of {len(b)}")
+
+
 def main():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     argv = sys.argv[1:]
     schema_only = "--schema" in argv
+    sort_code = argv.pop(argv.index("--toko-sort") + 1) if "--toko-sort" in argv else None
     names = list(TOOLS.values())
     if "--only" in argv:
         names = [TOOLS[argv[argv.index("--only") + 1]]]
     words = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] != "--only")]
     keyword = words[0] if words else "laptop backpack"
+    if sort_code:
+        names = ["23", sort_code]  # two calls
     if not schema_only:
         today = datetime.datetime.now(tc.WIB).date().isoformat()
         used = tc.trends.con.execute("SELECT COUNT(*) FROM calls WHERE day_wib=?", (today,)).fetchone()[0]
+        if sort_code and not used:
+            # any call today makes the 07:00 run report-only, so never test before it
+            print("Not run: today's collection has not run yet; try again after the morning report.")
+            return
         if used + len(names) > tc.DAILY_UNITS - tc.UNIT_RESERVE:
             print(f"Not run: {used} units already used today; try tomorrow.")
             return
         print(f"Units used today before this test: {used}; this test uses up to {len(names)}.")
+    if sort_code:
+        asyncio.run(toko_sort(keyword, sort_code))
+        return
     asyncio.run(run(keyword, names, schema_only))
 
 

@@ -146,7 +146,8 @@ td a { color: #175f5b; text-decoration: none; }
 .chat-title { color: #175f5b; font-size: 17pt; font-weight: bold; margin: 8mm 0 1mm; }
 .chat-sub { font-size: 8pt; color: #777; margin-bottom: 4mm; }
 .warn { background: #fdf0ee; border-left: 1.6mm solid #b23b3b; padding: 3mm 5mm; margin: 3mm 0; font-size: 9.5pt; }
-.sec { font-size: 11.5pt; font-weight: bold; color: #175f5b; margin: 7mm 0 3mm; padding-bottom: 1.5mm;
+/* the space above the text is padding: at a page break the top of a tall emoji showed on the page before */
+.sec { font-size: 11.5pt; font-weight: bold; color: #175f5b; margin: 5.5mm 0 3mm; padding: 1.5mm 0;
        border-bottom: .7mm solid #a9c23f; break-after: avoid; }
 .sum { background: #eef8f1; border-left: 1.6mm solid #175f5b; padding: 3.5mm 6mm; }
 .sum .sec { border: 0; margin: 0 0 2mm; padding: 0; }
@@ -164,6 +165,7 @@ td a { color: #175f5b; text-decoration: none; }
 /* break long links at a "/" (the <wbr> after it) or between words, not inside a product id */
 .prod a, .bul a { color: #175f5b; text-decoration: none; overflow-wrap: anywhere; font-size: 7.8pt; }
 .paren { color: #888; font-style: italic; font-size: 9pt; }
+.paren:has(+ .bul) { break-after: avoid; } /* the icon list of KATEGORI LAIN stays with its first product */
 .chat-foot { color: #888; font-size: 8pt; margin-top: 5mm; }
 .break { break-before: page; }
 .thumb { flex: 0 0 auto; width: 32mm; height: 32mm; object-fit: cover; border-radius: 1mm; background: #f1f3f4; }
@@ -180,7 +182,7 @@ td.pr { display: flow-root; }
 .cat h3 { background: #175f5b; color: #fff; font-size: 13pt; margin: 0 0 2mm; padding: 2mm 4mm; border-radius: 1mm; }
 .cat h3 span { color: #d5e6e4; font-size: 8.5pt; font-weight: normal; margin-left: 2mm; }
 .cat .types { font-size: 9pt; color: #444; margin: 0 0 1.5mm; }
-.cat .sec { margin-top: 5mm; }
+.cat .sec { margin-top: 3.5mm; }
 td .thumb { float: left; width: 16mm; height: 16mm; margin-right: 2mm; }
 """
 
